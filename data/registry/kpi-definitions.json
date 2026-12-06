@@ -1,0 +1,62 @@
+{
+  "schemaVersion": "1.0",
+  "targetsAreProposals": true,
+  "metrics": [
+    {
+      "id": "first_value",
+      "label": "Time to first value",
+      "definition": "Median seconds from entering workspace to first meaningful result using sample data",
+      "target": "<=90 seconds",
+      "measure": "Consented usability observation"
+    },
+    {
+      "id": "correct_cases",
+      "label": "Deterministic logic correctness",
+      "definition": "Passing predefined expected-credit fixtures (including invalid/unsupported paths)",
+      "target": "100% of curated fixtures",
+      "measure": "Unit tests in CI"
+    },
+    {
+      "id": "safety",
+      "label": "Unsupported case safety",
+      "definition": "Unsupported regulations or ToD never receive official verification badge",
+      "target": "100%",
+      "measure": "Automated negative tests"
+    },
+    {
+      "id": "citations",
+      "label": "Source traceability",
+      "definition": "All regulatory-specific claims have a visible profile/source link",
+      "target": "100%",
+      "measure": "Checklist audit"
+    },
+    {
+      "id": "task_success",
+      "label": "First-time task success",
+      "definition": "Users completing a sample audit and exporting JSON without guidance",
+      "target": "4 of 5",
+      "measure": "Observed user test"
+    },
+    {
+      "id": "privacy",
+      "label": "Sensitive-data exposure",
+      "definition": "Number of user bills/account IDs in analytics/repo",
+      "target": "0",
+      "measure": "Repo secret scan + privacy review"
+    },
+    {
+      "id": "coverage",
+      "label": "Production verified ruleset coverage",
+      "definition": "Count of state × DISCOM × arrangement × billing-period combinations fully verified",
+      "target": "0 at demo until expert verified; 1 pilot later",
+      "measure": "Rule registry review"
+    },
+    {
+      "id": "performance",
+      "label": "Mobile Lighthouse quality",
+      "definition": "Lighthouse performance/accessibility on deployed demo",
+      "target": ">=90 each (target not measured)",
+      "measure": "Lighthouse report"
+    }
+  ]
+}

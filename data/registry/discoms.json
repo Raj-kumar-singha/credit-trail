@@ -1,0 +1,99 @@
+{
+  "schemaVersion": "1.0",
+  "verifiedBillingCoverage": false,
+  "warning": "Non-exhaustive, user-selectable examples, not a verified DISCOM tariff or policy database. Choose Other / enter your exact provider if absent.",
+  "entries": [
+    {
+      "regionId": "west-bengal",
+      "suggestions": [
+        "WBSEDCL",
+        "CESC Kolkata",
+        "Other / not listed"
+      ]
+    },
+    {
+      "regionId": "gujarat",
+      "suggestions": [
+        "DGVCL",
+        "MGVCL",
+        "PGVCL",
+        "UGVCL",
+        "Torrent Power",
+        "Other / not listed"
+      ]
+    },
+    {
+      "regionId": "maharashtra",
+      "suggestions": [
+        "MSEDCL",
+        "Adani Electricity Mumbai",
+        "Tata Power Mumbai",
+        "BEST",
+        "Other / not listed"
+      ]
+    },
+    {
+      "regionId": "uttar-pradesh",
+      "suggestions": [
+        "PVVNL",
+        "MVVNL",
+        "DVVNL",
+        "PuVVNL",
+        "KESCO",
+        "Other / not listed"
+      ]
+    },
+    {
+      "regionId": "karnataka",
+      "suggestions": [
+        "BESCOM",
+        "MESCOM",
+        "HESCOM",
+        "GESCOM",
+        "CESC Mysuru",
+        "Other / not listed"
+      ]
+    },
+    {
+      "regionId": "delhi",
+      "suggestions": [
+        "BRPL",
+        "BYPL",
+        "TPDDL",
+        "NDMC",
+        "Other / not listed"
+      ]
+    },
+    {
+      "regionId": "kerala",
+      "suggestions": [
+        "KSEB",
+        "Other / not listed"
+      ]
+    },
+    {
+      "regionId": "tamil-nadu",
+      "suggestions": [
+        "TNPDCL (formerly TANGEDCO distribution)",
+        "Other / not listed"
+      ]
+    },
+    {
+      "regionId": "rajasthan",
+      "suggestions": [
+        "JVVNL",
+        "AVVNL",
+        "JdVVNL",
+        "Other / not listed"
+      ]
+    },
+    {
+      "regionId": "telangana",
+      "suggestions": [
+        "TGSPDCL",
+        "TGNPDCL",
+        "Other / not listed"
+      ]
+    }
+  ]
+}

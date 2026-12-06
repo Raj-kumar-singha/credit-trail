@@ -1,0 +1,66 @@
+{
+  "schemaVersion": "1.0",
+  "notice": "Fictional examples, not actual bills, tariff data or verified official policy decisions.",
+  "cases": [
+    {
+      "id": "wb-synthetic-net-metering",
+      "label": "West Bengal • sample net metering",
+      "regionId": "west-bengal",
+      "provider": "WBSEDCL (illustrative only)",
+      "mode": "net-metering",
+      "initialCredit": 0,
+      "timeOfDay": false,
+      "periods": [
+        {
+          "month": "2026-01",
+          "importedKwh": 200,
+          "exportedKwh": 320,
+          "reportedClosingCredit": 120
+        },
+        {
+          "month": "2026-02",
+          "importedKwh": 260,
+          "exportedKwh": 180,
+          "reportedClosingCredit": 30
+        },
+        {
+          "month": "2026-03",
+          "importedKwh": 240,
+          "exportedKwh": 300,
+          "reportedClosingCredit": 100
+        },
+        {
+          "month": "2026-04",
+          "importedKwh": 230,
+          "exportedKwh": 250,
+          "reportedClosingCredit": 20
+        }
+      ]
+    },
+    {
+      "id": "mh-synthetic-net-billing",
+      "label": "Maharashtra • illustrative net billing",
+      "regionId": "maharashtra",
+      "provider": "MSEDCL (illustrative only)",
+      "mode": "net-billing",
+      "initialCredit": 0,
+      "retailRate": 6,
+      "feedInRate": 3,
+      "timeOfDay": false,
+      "periods": [
+        {
+          "month": "2026-07",
+          "importedKwh": 120,
+          "exportedKwh": 300,
+          "reportedClosingCredit": 180
+        },
+        {
+          "month": "2026-08",
+          "importedKwh": 110,
+          "exportedKwh": 200,
+          "reportedClosingCredit": 120
+        }
+      ]
+    }
+  ]
+}

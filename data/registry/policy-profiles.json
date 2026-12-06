@@ -1,0 +1,86 @@
+{
+  "schemaVersion": "1.0",
+  "reviewedAt": "2026-12-06",
+  "coveragePolicy": "Other states use an explicitly unverified illustrative arithmetic model, never an official bill verdict.",
+  "profiles": [
+    {
+      "id": "IN-SANDBOX-1",
+      "regionId": "*",
+      "status": "illustrative-only",
+      "modes": [
+        "net-metering",
+        "net-billing"
+      ],
+      "carryForward": "illustrative-monthly",
+      "fiscalReset": "not-modeled",
+      "tariffs": "user-supplied-only",
+      "sourceIds": [
+        "IN-CONSUMERS-2021"
+      ],
+      "limitations": [
+        "No state/DISCOM-specific policy",
+        "No annual credit reset assumed; crossing annual settlement is unverified",
+        "No ToD, slab, demand charges, tax, net export compensation",
+        "No full-bill conclusion"
+      ]
+    },
+    {
+      "id": "WB-WBERC81-EXAMPLE",
+      "regionId": "west-bengal",
+      "status": "reviewed-illustration",
+      "modes": [
+        "net-metering",
+        "net-billing"
+      ],
+      "carryForward": "monthly",
+      "fiscalReset": "april-calendar-month-demonstration",
+      "tariffs": "user-supplied-only",
+      "sourceIds": [
+        "WB-WBERC81-2025"
+      ],
+      "limitations": [
+        "For single-block calendar-month demonstrations only",
+        "Real meter reading dates can cross financial year",
+        "Not verified for every WB DISCOM contract or tariff category",
+        "Not a full electricity bill audit"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "IN-CONSUMERS-2021",
+      "title": "Electricity (Rights of Consumers) Amendment Rules 2021",
+      "url": "https://upload.indiacode.nic.in/showfile?actid=AC_CEN_19_22_00001_200336_1517807317930&filename=electricity_%28rights_of_consumers%29_%28amendment%29_rules_2021.pdf&type=rule",
+      "scope": "National framework; directs state commissions to make arrangement rules",
+      "status": "public reference"
+    },
+    {
+      "id": "WB-WBERC81-2025",
+      "title": "WBERC Regulation 81/WBERC (2025)",
+      "url": "https://wberc.gov.in/sites/default/files/Regulation%2081_0.pdf",
+      "scope": "West Bengal net-metering and net-billing sections 14,16 and annexures; demo assumptions still limited",
+      "status": "reviewed for illustrative prototype"
+    },
+    {
+      "id": "UP-REG-2019-AMENDED",
+      "title": "UPERC Rooftop Solar PV Regulations as amended",
+      "url": "https://upload.indiacode.nic.in/showfile?actid=AC_UP_88_456_00007_00007_1760515272954&filename=2025.12.15_uperc_rspv_regulations_2019%28with_amendments%29.pdf&type=regulation",
+      "scope": "Uttar Pradesh source research only: NOT IMPLEMENTED",
+      "status": "research-pending"
+    },
+    {
+      "id": "KA-BESCOM-2026",
+      "title": "BESCOM SRTPV official regulations and tariff page",
+      "url": "https://srtpv.bescom.org/SRTPV/home.jsp",
+      "scope": "Karnataka source research only: NOT IMPLEMENTED",
+      "status": "research-pending"
+    },
+    {
+      "id": "CEEW-STATE-POLICIES",
+      "title": "CEEW India rooftop solar policy comparison",
+      "url": "https://www.ceew.in/publications/how-indian-states-are-enabling-rooftop-solar-adoption-with-solar-policies-and-regulations",
+      "scope": "Background research; not a billing ruleset",
+      "status": "secondary background"
+    }
+  ]
+}

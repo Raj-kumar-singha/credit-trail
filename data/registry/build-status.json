@@ -1,0 +1,19 @@
+{
+  "generatedAt": "2026-12-06",
+  "release": "0.2.0",
+  "geographySelectable": 36,
+  "regulatoryCertified": 0,
+  "westBengalReviewedIllustration": true,
+  "netMeteringAndBillingArithmetic": true,
+  "localJsonWorkspace": true,
+  "jsonReport": true,
+  "neutralClarificationDraft": true,
+  "pdfUpload": false,
+  "ocr": false,
+  "liveProductionDeploy": false,
+  "typecheckedWithDependencies": false,
+  "browserE2eValidated": false,
+  "testPassesObserved": 24,
+  "origin": "ChatGPT-assisted starter, not Codex-produced evidence",
+  "warning": "Web build not verified because npm registry was inaccessible"
+}

@@ -1,0 +1,223 @@
+{
+  "schemaVersion": "1.0",
+  "description": "All 28 Indian states + 8 union territories. Inclusion means selectable geography, NOT approved billing-rule coverage.",
+  "updatedAt": "2026-12-06",
+  "regions": [
+    {
+      "id": "andhra-pradesh",
+      "name": "Andhra Pradesh",
+      "kind": "state",
+      "regulatoryCoverage": "research-pending"
+    },
+    {
+      "id": "arunachal-pradesh",
+      "name": "Arunachal Pradesh",
+      "kind": "state",
+      "regulatoryCoverage": "research-pending"
+    },
+    {
+      "id": "assam",
+      "name": "Assam",
+      "kind": "state",
+      "regulatoryCoverage": "research-pending"
+    },
+    {
+      "id": "bihar",
+      "name": "Bihar",
+      "kind": "state",
+      "regulatoryCoverage": "research-pending"
+    },
+    {
+      "id": "chhattisgarh",
+      "name": "Chhattisgarh",
+      "kind": "state",
+      "regulatoryCoverage": "research-pending"
+    },
+    {
+      "id": "goa",
+      "name": "Goa",
+      "kind": "state",
+      "regulatoryCoverage": "research-pending"
+    },
+    {
+      "id": "gujarat",
+      "name": "Gujarat",
+      "kind": "state",
+      "regulatoryCoverage": "research-pending"
+    },
+    {
+      "id": "haryana",
+      "name": "Haryana",
+      "kind": "state",
+      "regulatoryCoverage": "research-pending"
+    },
+    {
+      "id": "himachal-pradesh",
+      "name": "Himachal Pradesh",
+      "kind": "state",
+      "regulatoryCoverage": "research-pending"
+    },
+    {
+      "id": "jharkhand",
+      "name": "Jharkhand",
+      "kind": "state",
+      "regulatoryCoverage": "research-pending"
+    },
+    {
+      "id": "karnataka",
+      "name": "Karnataka",
+      "kind": "state",
+      "regulatoryCoverage": "research-pending"
+    },
+    {
+      "id": "kerala",
+      "name": "Kerala",
+      "kind": "state",
+      "regulatoryCoverage": "research-pending"
+    },
+    {
+      "id": "madhya-pradesh",
+      "name": "Madhya Pradesh",
+      "kind": "state",
+      "regulatoryCoverage": "research-pending"
+    },
+    {
+      "id": "maharashtra",
+      "name": "Maharashtra",
+      "kind": "state",
+      "regulatoryCoverage": "research-pending"
+    },
+    {
+      "id": "manipur",
+      "name": "Manipur",
+      "kind": "state",
+      "regulatoryCoverage": "research-pending"
+    },
+    {
+      "id": "meghalaya",
+      "name": "Meghalaya",
+      "kind": "state",
+      "regulatoryCoverage": "research-pending"
+    },
+    {
+      "id": "mizoram",
+      "name": "Mizoram",
+      "kind": "state",
+      "regulatoryCoverage": "research-pending"
+    },
+    {
+      "id": "nagaland",
+      "name": "Nagaland",
+      "kind": "state",
+      "regulatoryCoverage": "research-pending"
+    },
+    {
+      "id": "odisha",
+      "name": "Odisha",
+      "kind": "state",
+      "regulatoryCoverage": "research-pending"
+    },
+    {
+      "id": "punjab",
+      "name": "Punjab",
+      "kind": "state",
+      "regulatoryCoverage": "research-pending"
+    },
+    {
+      "id": "rajasthan",
+      "name": "Rajasthan",
+      "kind": "state",
+      "regulatoryCoverage": "research-pending"
+    },
+    {
+      "id": "sikkim",
+      "name": "Sikkim",
+      "kind": "state",
+      "regulatoryCoverage": "research-pending"
+    },
+    {
+      "id": "tamil-nadu",
+      "name": "Tamil Nadu",
+      "kind": "state",
+      "regulatoryCoverage": "research-pending"
+    },
+    {
+      "id": "telangana",
+      "name": "Telangana",
+      "kind": "state",
+      "regulatoryCoverage": "research-pending"
+    },
+    {
+      "id": "tripura",
+      "name": "Tripura",
+      "kind": "state",
+      "regulatoryCoverage": "research-pending"
+    },
+    {
+      "id": "uttar-pradesh",
+      "name": "Uttar Pradesh",
+      "kind": "state",
+      "regulatoryCoverage": "research-pending"
+    },
+    {
+      "id": "uttarakhand",
+      "name": "Uttarakhand",
+      "kind": "state",
+      "regulatoryCoverage": "research-pending"
+    },
+    {
+      "id": "west-bengal",
+      "name": "West Bengal",
+      "kind": "state",
+      "regulatoryCoverage": "illustrative-profile"
+    },
+    {
+      "id": "andaman-nicobar-islands",
+      "name": "Andaman and Nicobar Islands",
+      "kind": "union-territory",
+      "regulatoryCoverage": "research-pending"
+    },
+    {
+      "id": "chandigarh",
+      "name": "Chandigarh",
+      "kind": "union-territory",
+      "regulatoryCoverage": "research-pending"
+    },
+    {
+      "id": "dadra-nagar-haveli-daman-diu",
+      "name": "Dadra and Nagar Haveli and Daman and Diu",
+      "kind": "union-territory",
+      "regulatoryCoverage": "research-pending"
+    },
+    {
+      "id": "delhi",
+      "name": "Delhi",
+      "kind": "union-territory",
+      "regulatoryCoverage": "research-pending"
+    },
+    {
+      "id": "jammu-kashmir",
+      "name": "Jammu and Kashmir",
+      "kind": "union-territory",
+      "regulatoryCoverage": "research-pending"
+    },
+    {
+      "id": "ladakh",
+      "name": "Ladakh",
+      "kind": "union-territory",
+      "regulatoryCoverage": "research-pending"
+    },
+    {
+      "id": "lakshadweep",
+      "name": "Lakshadweep",
+      "kind": "union-territory",
+      "regulatoryCoverage": "research-pending"
+    },
+    {
+      "id": "puducherry",
+      "name": "Puducherry",
+      "kind": "union-territory",
+      "regulatoryCoverage": "research-pending"
+    }
+  ]
+}

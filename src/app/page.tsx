@@ -1,0 +1,213 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Sun, ShieldCheck, ArrowUpRight, FileDown, Plus, Trash2, CheckCircle2,
+  AlertTriangle, HelpCircle, ArrowRight, RotateCcw, Zap, BookOpen, LockKeyhole,
+  ShieldAlert, CalendarClock, TrendingUp, Info, Download, MapPin, UploadCloud, Database, XCircle,
+} from "lucide-react";
+import {
+  reconcile, SAMPLE_NET_BILLING, SAMPLE_NET_METERING,
+  type AuditInput, type BillingPeriod,
+} from "@/lib/reconcile";
+import { REGIONS, getRegion, getSuggestedDiscoms, getPolicy, getSource } from "@/lib/registry";
+import { WORKSPACE_KEY, parseWorkspace, type Workspace } from "@/lib/workspace";
+import { makeClarificationDraft } from "@/lib/clarification";
+
+const count = (n: number) => new Intl.NumberFormat("en-IN", { maximumFractionDigits: 3 }).format(n);
+const formatMonth = (month: string) => {
+  const [y, m] = month.split("-").map(Number);
+  if (!y || !m) return month;
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-IN", { month: "short", year: "numeric", timeZone: "UTC" });
+};
+const nextMonth = (str: string) => {
+  const [y, m] = str.split("-").map(Number);
+  if (!y || !m) return "2026-12";
+  return `${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, "0")}`;
+};
+
+export default function Home() {
+  const [audit, setAudit] = useState<AuditInput>(SAMPLE_NET_METERING);
+  const [regionId, setRegionId] = useState("west-bengal");
+  const [provider, setProvider] = useState("WBSEDCL");
+  const [selectedMonth, setSelectedMonth] = useState(0);
+  const [notice, setNotice] = useState("");
+  const hydrated = useRef(false);
+  const uploadRef = useRef<HTMLInputElement>(null);
+  const profile = getPolicy(regionId);
+  const region = getRegion(regionId);
+  const suggestions = getSuggestedDiscoms(regionId);
+  const isRegionalDemo = profile.status === "reviewed-illustration";
+  const result = useMemo(() => reconcile({...audit,settlementProfile:isRegionalDemo?"wb-2025-monthly-demo":"unverified-arithmetic"}), [audit,isRegionalDemo]);
+  useEffect(() => { if (selectedMonth >= result.rows.length) setSelectedMonth(0); }, [result.rows.length, selectedMonth]);
+  useEffect(() => {
+    const raw = window.localStorage.getItem(WORKSPACE_KEY);
+    if (raw) {
+      const parsed = parseWorkspace(raw);
+      if (parsed) { setRegionId(parsed.regionId); setProvider(parsed.provider); setAudit(parsed.audit); }
+    }
+    hydrated.current = true;
+  }, []);
+  useEffect(() => {
+    if (!hydrated.current) return;
+    try { window.localStorage.setItem(WORKSPACE_KEY,JSON.stringify({version:2,regionId,provider,audit} satisfies Workspace)); }
+    catch { setNotice("Your browser did not allow local save. You can still export JSON."); }
+  }, [audit,regionId,provider]);
+  const pickRegion = (id: string) => {
+    setRegionId(id);
+    setProvider(getSuggestedDiscoms(id)[0] ?? "Other / not listed");
+    setNotice("Location updated. Reconfirm the metering arrangement and tariff from your bill.");
+  };
+  const loadJson = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > 500_000) { setNotice("JSON must be smaller than 500 KB.");return; }
+    const parsed = parseWorkspace(await file.text());
+    if (!parsed) { setNotice("Unable to import: invalid CreditTrail v2 workspace JSON."); return; }
+    setAudit(parsed.audit); setRegionId(parsed.regionId); setProvider(parsed.provider);
+    setNotice("Imported your locally selected workspace. Verify every figure before relying on it.");
+  };
+  const clearLocal = () => {
+    window.localStorage.removeItem(WORKSPACE_KEY);
+    setRegionId("west-bengal");setProvider("WBSEDCL");setAudit(SAMPLE_NET_METERING);
+    setNotice("Cleared the old local workspace and loaded fictional sample data.");
+  };
+  const mismatches = result.rows.filter(r => r.status === "difference").length;
+  const matches = result.rows.filter(r => r.status === "matches").length;
+  const unreported = result.rows.filter(r => r.status === "not-reported").length;
+  const unit = audit.mode === "net-billing" ? "₹" : "kWh";
+
+  const change = (index: number, field: keyof BillingPeriod, raw: string) => {
+    setAudit(before => ({ ...before, periods: before.periods.map((r, i) => i !== index ? r : ({...r,
+      [field]: field === "month" ? raw : field === "reportedClosingCredit" && raw === "" ? null : raw === "" ? NaN : Number(raw),
+    }))}));
+  };
+  const exportReport = () => {
+    const payload = {
+      name: "CreditTrail India — Provisional Energy Credit Reconciliation",
+      createdAt: new Date().toISOString(),
+      disclaimer: "Illustrative partial calculation. No official DISCOM certification, overbilling conclusion, refund entitlement, or legal opinion.",
+      region: {regionId, name:region?.name,provider,coverage:profile.status,policyProfile:profile.id},
+      input: audit, result,
+    };
+    const file = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(file);
+    const a = document.createElement("a"); a.href = url; a.download = "credittrail-audit-report.json"; a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const exportClarification = () => {
+    const txt=makeClarificationDraft(result,provider,region?.name??"India");
+    const blob=new Blob([txt],{type:"text/plain;charset=utf-8"});
+    const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="credittrail-neutral-questions.txt";a.click();URL.revokeObjectURL(url);
+  };
+  const exportWorkspace = () => {
+    const payload: Workspace = {version:2,regionId,provider,audit};
+    const blob = new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
+    const url = URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="credittrail-workspace.json";a.click();URL.revokeObjectURL(url);
+  };
+  const downloadGuide = result.rows.length ? `${result.rows.length} periods calculated` : "No supported calculations";
+  const source = getSource(profile.sourceIds[0]);
+  return <div className="site">
+    <header className="topbar">
+      <div className="container navwrap">
+        <a className="brand" href="#top" aria-label="CreditTrail Audit home"><span className="brandicon"><Sun size={21} strokeWidth={2.2}/></span><span>credit<span className="brand-accent">trail</span><sup>audit</sup></span></a>
+        <nav className="navlinks" aria-label="Primary navigation">
+          <a href="#workspace">Workspace</a><a href="#method">How it works</a><a href="#sources">Rules & sources</a>
+        </nav>
+        <div className="navright"><span className="privacy"><LockKeyhole size={13}/> No account required</span><a className="navcta" href="#workspace">Start checking <ArrowUpRight size={15}/></a></div>
+      </div>
+    </header>
+
+    <main id="top">
+      <section className="hero">
+        <div className="container herogrid">
+          <div className="hero-copy">
+            <div className="eyebrow"><span className="live-dot"/> INDEPENDENT SOLAR CREDIT CHECKER <span className="eyebrow-bar">/</span> PROTOTYPE v0.1</div>
+            <h1>Every Indian solar bill.<br/><span>A clearer credit trail.</span></h1>
+            <p className="hero-lede">Select any Indian state or union territory. Trace credit movement across months, inspect assumptions, and export a private report. Regulatory conclusions require a reviewed local ruleset.</p>
+            <div className="heroactions"><a className="primarybutton" href="#workspace">Open free audit <ArrowRight size={18}/></a><span className="tiny-note"><ShieldCheck size={16}/> No login. No uploaded bills.</span></div>
+            <div className="hero-foot"><div><strong>36</strong><span>States & UTs selectable</span></div><div className="vline"/><div><strong>100%</strong><span>Transparent math</span></div><div className="vline"/><div><strong>JSON</strong><span>Portable data</span></div></div>
+          </div>
+          <div className="hero-card" aria-label="Example solar credit dashboard">
+            <div className="floating-tag"><span className="pulse"/> FICTITIOUS BILLING DATA</div>
+            <div className="hero-card-top"><div><span className="panel-kicker">ILLUSTRATIVE CREDIT FLOW</span><h3>Understanding the difference</h3></div><div className="circle-icon"><TrendingUp size={23}/></div></div>
+            <div className="hero-chart"><div className="chart-grid"><span>120</span><span>80</span><span>40</span><span>0</span></div><div className="bars"><div className="bar-group"><div className="bar one"/><span>JAN</span></div><div className="bar-group"><div className="bar two"/><span>FEB</span></div><div className="bar-group"><div className="bar three"/><span>MAR</span></div><div className="bar-group"><div className="bar four"/><span>APR</span></div></div></div>
+            <div className="hero-card-bottom"><div><span className="panel-kicker">SAMPLE DISCREPANCY</span><div className="value">10 <small>kWh</small></div></div><span className="demo-warning"><AlertTriangle size={16}/> Needs review</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="workspace" className="workspace-section">
+        <div className="container">
+          <div className="section-heading"><div><span className="section-kicker">01 / INDIA-WIDE WORKSPACE</span><h2>Check your rooftop solar credits</h2><p>Choose your location, inspect the rule confidence, then try fictional figures or enter your own.</p></div><div className="version"><span className="version-dot"/> Calculations run in your browser</div></div>
+          <div className="workspace-grid">
+            <div className="main-panel">
+              <div className="panel-title"><div><span className="number">0</span><h3>Choose your state and DISCOM</h3></div><MapPin size={17}/></div>
+              <div className="jurisdiction-grid">
+                <label className="input-block"><span>State or union territory</span><select aria-label="State or union territory" value={regionId} onChange={e=>pickRegion(e.target.value)}>{REGIONS.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+                <label className="input-block"><span>Electricity provider (DISCOM)</span><input list="discom-suggestions" aria-label="Electricity provider" maxLength={100} placeholder="Type your provider" value={provider} onChange={e=>setProvider(e.target.value)}/><datalist id="discom-suggestions">{suggestions.map(x=><option value={x} key={x}/>)}</datalist></label>
+              </div>
+              <div className={`coverage-box ${isRegionalDemo?"coverage-demo":"coverage-unverified"}`}><ShieldAlert size={18}/><div><strong>{isRegionalDemo?"Reviewed illustration: West Bengal 2025":"National access · regulation not verified"}</strong><p>{isRegionalDemo?"A narrow, calendar-month WBERC example is implemented. No real utility bill verdict is possible.":"Your region is supported for manual, indicative arithmetic only. Annual settlement, actual charges and local rules are NOT verified."}</p>{source&&<a href={source.url} target="_blank" rel="noopener noreferrer">View the linked source <ArrowUpRight size={13}/></a>}</div></div>
+              <div className="panel-separator"/>
+              <div className="panel-title"><div><span className="number">1</span><h3>Choose the billing method</h3></div><button className="textbtn" type="button" onClick={() => setAudit({...SAMPLE_NET_METERING,settlementProfile:isRegionalDemo?"wb-2025-monthly-demo":"unverified-arithmetic"})}><RotateCcw size={14}/> Reset demo</button></div>
+              <div className="mode-grid">
+                <button className={`mode ${audit.mode === "net-metering" ? "selected" : ""}`} onClick={() => setAudit({...SAMPLE_NET_METERING,settlementProfile:isRegionalDemo?"wb-2025-monthly-demo":"unverified-arithmetic"})} type="button" aria-pressed={audit.mode === "net-metering"}><span className="mode-top"><Zap size={19}/> {audit.mode === "net-metering" && <CheckCircle2 size={17} className="selected-check"/>}</span><strong>Net metering</strong><small>Track carried units (kWh)</small></button>
+                <button className={`mode ${audit.mode === "net-billing" ? "selected" : ""}`} onClick={() => setAudit({...SAMPLE_NET_BILLING,settlementProfile:isRegionalDemo?"wb-2025-monthly-demo":"unverified-arithmetic"})} type="button" aria-pressed={audit.mode === "net-billing"}><span className="mode-top"><TrendingUp size={19}/>{audit.mode === "net-billing" && <CheckCircle2 size={17} className="selected-check"/>}</span><strong>Net billing</strong><small>Track monetary credits (₹)</small></button>
+              </div>
+              <div className="settings-grid">
+                <label className="input-block"><span>Opening credit ({unit})</span><input type="number" min="0" step="any" value={Number.isFinite(audit.initialCredit) ? audit.initialCredit : ""} onChange={e => setAudit(a => ({...a, initialCredit: e.target.value === "" ? NaN : Number(e.target.value)}))}/></label>
+                {audit.mode === "net-billing" && <>
+                  <label className="input-block"><span>Retail tariff (₹/kWh)</span><input type="number" min="0.01" step="any" value={audit.retailRate ?? ""} onChange={e => setAudit(a => ({...a, retailRate: e.target.value === "" ? NaN : Number(e.target.value)}))}/></label>
+                  <label className="input-block"><span>Feed-in tariff (₹/kWh)</span><input type="number" min="0.01" step="any" value={audit.feedInRate ?? ""} onChange={e => setAudit(a => ({...a, feedInRate: e.target.value === "" ? NaN : Number(e.target.value)}))}/></label>
+                </>}
+              </div>
+              <label className="checkbox-line"><input type="checkbox" checked={audit.timeOfDay} onChange={e => setAudit(a => ({...a,timeOfDay:e.target.checked}))}/><span>My agreement uses Time-of-Day / multi-block energy tariffs</span></label>
+              <div className="panel-separator"/>
+              <div className="panel-title"><div><span className="number">2</span><h3>Enter monthly billing figures</h3></div><span className="field-help">{audit.periods.length} of 24 months</span></div>
+              <p className="hint">For consecutive calendar-month examples only. Reported closing credit is optional; leave empty when unknown.</p>
+              <div className="editor-table" role="group" aria-label="Monthly billing data">
+                <div className="editor-head"><span>MONTH</span><span>IMPORT <small>kWh</small></span><span>EXPORT <small>kWh</small></span><span>ADJUSTMENT <small>{unit}</small></span><span>REPORTED CREDIT <small>{unit}</small></span><span/></div>
+                {audit.periods.map((p,i) => <div className="editor-row" key={`${i}`}>
+                  <label className="sr-only" htmlFor={`month-${i}`}>Month {i + 1}</label><input id={`month-${i}`} type="month" value={p.month} onChange={e => change(i,"month",e.target.value)}/>
+                  <label className="sr-only" htmlFor={`in-${i}`}>Imported kWh, {p.month}</label><input id={`in-${i}`} type="number" min="0" step="any" value={Number.isFinite(p.importedKwh) ? p.importedKwh : ""} onChange={e => change(i,"importedKwh",e.target.value)}/>
+                  <label className="sr-only" htmlFor={`out-${i}`}>Exported kWh, {p.month}</label><input id={`out-${i}`} type="number" min="0" step="any" value={Number.isFinite(p.exportedKwh) ? p.exportedKwh : ""} onChange={e => change(i,"exportedKwh",e.target.value)}/>
+                  <label className="sr-only" htmlFor={`adjustment-${i}`}>Adjustment, {p.month}</label><input id={`adjustment-${i}`} type="number" min="0" step="any" placeholder="0" value={Number.isFinite(p.adjustment ?? 0) ? p.adjustment ?? 0 : ""} onChange={e => change(i,"adjustment",e.target.value)}/>
+                  <label className="sr-only" htmlFor={`reported-${i}`}>Reported closing credit, {p.month}</label><input id={`reported-${i}`} type="number" min="0" step="any" placeholder="Unknown" value={p.reportedClosingCredit ?? ""} onChange={e => change(i,"reportedClosingCredit",e.target.value)}/>
+                  <button className="iconbtn" type="button" aria-label={`Remove ${p.month}`} title="Remove month" disabled={audit.periods.length === 1} onClick={() => setAudit(a => ({...a, periods:a.periods.filter((_,idx)=>idx!==i)}))}><Trash2 size={16}/></button>
+                </div>)}
+              </div>
+              <div className="table-actions"><button className="addbtn" type="button" disabled={audit.periods.length >= 24} onClick={() => setAudit(a => ({...a,periods:[...a.periods,{month:nextMonth(a.periods[a.periods.length-1].month),importedKwh:0,exportedKwh:0,reportedClosingCredit:null}]}))}><Plus size={17}/> Add billing month</button><span>Changes update results automatically</span></div>
+              <div className="json-actions"><button type="button" onClick={exportWorkspace}><Database size={16}/> Export JSON workspace</button><button type="button" onClick={()=>uploadRef.current?.click()}><UploadCloud size={16}/> Import JSON</button><input ref={uploadRef} type="file" accept=".json,application/json" style={{display:"none"}} onChange={e=>{void loadJson(e.target.files?.[0]);e.target.value=""}}/><button type="button" onClick={clearLocal}><XCircle size={16}/> Clear local data</button></div>
+              {notice&&<p className="local-notice" role="status">{notice}</p>}
+              <div className="trustnote"><ShieldCheck size={19}/><p>Workspace data is saved as JSON in this browser on this device; it is not sent to our server. Avoid entering personal account numbers. You can export or clear local data.</p></div>
+            </div>
+            <aside className="results-panel" aria-live="polite">
+              <div className="result-top"><div><span className="section-kicker">02 / FINDINGS</span><h3>Audit overview</h3></div><span className="prototype-tag">{isRegionalDemo?"LIMITED DEMO":"UNVERIFIED RULES"}</span></div>
+              {result.kind === "unsupported" ? <div className="unsupported"><ShieldAlert size={28}/><h4>Unable to verify safely</h4><p>{result.issues[0]}</p><p>Change the inputs or billing mode before proceeding.</p></div> : <>
+                <div className="summary-stats"><div><strong className="danger">{mismatches}</strong><span>Differences</span></div><div><strong className="green">{matches}</strong><span>Matches</span></div><div><strong>{unreported}</strong><span>Unknown</span></div></div>
+                <section className="evidence-explorer" aria-labelledby="evidence-heading"><div className="explorer-heading"><span className="small-heading" id="evidence-heading">CREDIT CONTINUITY EVIDENCE EXPLORER</span><span className="unit-badge">Credit unit: {unit}</span></div><p className="explorer-intro">Select a month to inspect exact inputs, formula and reported comparison. This is illustrative arithmetic, not regulatory proof.</p><div className="timeline" role="list" aria-label="Monthly credit movement">{result.rows.map((r,index) => <button type="button" role="listitem" className={`timeline-node ${selectedMonth === index ? "selected" : ""} ${r.status === "difference" ? "difference" : ""}`} key={r.month} onClick={() => setSelectedMonth(index)} aria-pressed={selectedMonth === index}><span className="timeline-bar" style={{height:`${Math.max(18,Math.min(100,Math.abs(r.closingCredit) / Math.max(1,...result.rows.map(x=>Math.abs(x.closingCredit))) * 100))}%`}}/><strong>{formatMonth(r.month)}</strong><small>{count(r.closingCredit)} {unit}</small></button>)}</div>{result.rows[selectedMonth] && <div className="evidence-detail" aria-live="polite"><div className="detail-title"><div><span className="small-heading">SELECTED MONTH</span><h4>{formatMonth(result.rows[selectedMonth].month)}</h4></div><span className={`status-pill ${result.rows[selectedMonth].status}`}>{result.rows[selectedMonth].status === "difference" ? "Difference to investigate" : result.rows[selectedMonth].status === "matches" ? "Reported matches" : "Not reported"}</span></div><div className="evidence-grid"><div><span>Opening credit</span><strong>{count(result.rows[selectedMonth].openingCredit)} {unit}</strong></div><div><span>Imported energy</span><strong>{count(result.rows[selectedMonth].importedKwh)} kWh</strong></div><div><span>Exported energy</span><strong>{count(result.rows[selectedMonth].exportedKwh)} kWh</strong></div><div><span>Adjustment</span><strong>{count(result.rows[selectedMonth].adjustment)} {unit}</strong></div><div><span>Calculated closing</span><strong>{count(result.rows[selectedMonth].closingCredit)} {unit}</strong></div><div><span>User-reported closing</span><strong>{result.rows[selectedMonth].reportedClosingCredit === null ? "Unknown" : `${count(result.rows[selectedMonth].reportedClosingCredit)} ${unit}`}</strong></div></div><div className="formula-box"><span>Exact illustrative formula</span><code>{result.rows[selectedMonth].formula}</code><small>Inputs: {JSON.stringify(result.rows[selectedMonth].formulaInputs)}</small></div>{result.rows[selectedMonth].notes.map(note => <p className="detail-note" key={note}><Info size={14}/> {note}</p>)}</div>}</section><div className="credits-list"><span className="small-heading">{isRegionalDemo?"PERIOD-BY-PERIOD ILLUSTRATION":"UNVERIFIED ARITHMETIC PREVIEW"}</span>{result.rows.map(r => <div className="credit-item" key={r.month}>
+                  <span className="credit-icon">{r.status === "difference" ? <AlertTriangle size={17}/> : r.status === "matches" ? <CheckCircle2 size={17}/> : <HelpCircle size={17}/>}</span>
+                  <div className="credit-desc"><strong>{formatMonth(r.month)}</strong><small>Illustrative closing credit</small></div>
+                  <div className="credit-value"><strong>{unit === "₹" ? "₹" : ""}{count(r.closingCredit)}{unit === "kWh" ? " kWh" : ""}</strong><small className={r.status === "difference" ? "red" : r.status === "matches" ? "green" : ""}>{r.status === "difference" ? `${r.difference !== null ? (r.difference > 0 ? "+" : "") + count(r.difference) : ""} difference` : r.status === "matches" ? "Reported matches" : "Not reported"}</small></div>
+                </div>)}</div>
+                {mismatches > 0 ? <div className="finding-alert"><div><AlertTriangle size={19}/><strong>{mismatches} figure{mismatches > 1 ? "s" : ""} need{mismatches === 1 ? "s" : ""} clarification</strong></div><p>The reported figure differs from this illustrative model. This is NOT proof of a billing error. Verify actual state/DISCOM rules and full bill details.</p></div> : <div className="success-alert"><CheckCircle2 size={19}/><p>No mismatches among reported values under this limited model. This does not verify the full bill.</p></div>}
+                <div className="audit-readiness"><span>Data completeness</span><strong>{result.rows.filter(r=>r.reportedClosingCredit!==null).length}/{result.rows.length} reported closing balances</strong><small>{downloadGuide} • figures do not verify tariff correctness</small></div>
+                <div className="result-footer"><button type="button" className="downloadbutton" onClick={exportReport}><Download size={17}/> Export JSON evidence</button><button type="button" className="printbtn" onClick={() => window.print()}><FileDown size={16}/> Print / Save PDF</button></div>
+              </>}
+              <div className="clarification-box"><div><BookOpen size={18}/><strong>What should I ask my DISCOM?</strong></div><p>A neutral, editable request for the missing billing explanation. No accusation or claim of refund.</p><button type="button" onClick={exportClarification}>Download clarification questions <FileDown size={15}/></button></div>
+              {source&&<a className="source-link" href={source.url} target="_blank" rel="noopener noreferrer"><BookOpen size={17}/><span>{source.title}<small>{source.scope}</small></span><ArrowUpRight size={16}/></a>}
+              <div className="result-caution"><Info size={16}/><span>Not a utility-certified bill audit. Fixed charges, taxes, slabs, non-monthly cycles and other arrangements require review.</span></div>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <section id="method" className="method-section"><div className="container">
+        <div className="section-heading"><div><span className="section-kicker">03 / OUR METHOD</span><h2>Clear inputs. Traceable answers.</h2><p>Built around transparent computations and explicit limits.</p></div></div>
+        <div className="featuregrid"><article className="feature"><span className="feature-icon"><Zap size={23}/></span><h3>Mode-aware accounting</h3><p>Net metering tracks energy units; net billing tracks rupee credits. The two are never confused.</p></article><article className="feature"><span className="feature-icon"><CalendarClock size={23}/></span><h3>Year-boundary awareness</h3><p>April reset is modeled only for the narrow West Bengal demo. Other regions deliberately do not get invented annual-settlement claims.</p></article><article className="feature"><span className="feature-icon"><ShieldCheck size={23}/></span><h3>Honest uncertainty</h3><p>Unsupported time-block tariffs or incomplete figures do not receive an invented all-clear.</p></article></div>
+      </div></section>
+      <section id="sources" className="source-section"><div className="container source-inner"><div><span className="section-kicker">04 / REGULATORY FOUNDATION</span><h2>Show the source, not just the result.</h2><p>National rules delegate detailed solar metering to state regulators. Our JSON registry covers all 36 states/UTs as locations; only a narrow WBERC demonstration has reviewed calculation assumptions. Other states receive an explicitly unverified arithmetic preview.</p></div><a href="https://www.ceew.in/publications/how-indian-states-are-enabling-rooftop-solar-adoption-with-solar-policies-and-regulations" target="_blank" rel="noopener noreferrer" className="source-button">Why rules differ across India <ArrowUpRight size={18}/></a></div></section>
+    </main>
+    <footer className="footer"><div className="container footer-inner"><span className="brand"><span className="brandicon"><Sun size={17}/></span><span>credit<span className="brand-accent">trail</span></span></span><p>All-India location picker • JSON-first prototype • Fictional example by default</p><span className="footer-note"><LockKeyhole size={13}/> Local JSON, no login</span></div></footer>
+  </div>;
+}
