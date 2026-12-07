@@ -1,5 +1,22 @@
 import { expect, test } from "@playwright/test";
 
+function syntheticPdf(text: string) {
+  const stream = `BT /F1 12 Tf 50 750 Td (${text.replace(/([\\()])/g, "\\$1")}) Tj ET`;
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+  ];
+  let body = "%PDF-1.4\n";
+  const offsets = [0];
+  for (let index = 0; index < objects.length; index += 1) { offsets.push(body.length); body += `${index + 1} 0 obj\n${objects[index]}\nendobj\n`; }
+  const xref = body.length;
+  body += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.slice(1).map(offset => `${String(offset).padStart(10, "0")} 00000 n `).join("\n")}\ntrailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  return Buffer.from(body);
+}
+
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Check your rooftop solar credits" })).toBeVisible();
@@ -45,7 +62,7 @@ test("exports and imports a validated synthetic JSON workspace", async ({ page }
   await page.getByRole("button", { name: "Export JSON workspace" }).click();
   await expect((await download).suggestedFilename()).toBe("credittrail-workspace.json");
   await page.getByLabel("State or union territory").selectOption({ label: "Gujarat" });
-  await page.locator('input[type="file"]').setInputFiles({
+  await page.locator('input[type="file"]').first().setInputFiles({
     name: "synthetic-workspace.json", mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify({ version: 2, regionId: "west-bengal", provider: "Synthetic DISCOM", audit: {
       mode: "net-metering", initialCredit: 0, timeOfDay: false,
@@ -63,4 +80,28 @@ test("remains usable at a 360px mobile viewport", async ({ page }) => {
   await page.getByLabel("State or union territory").selectOption({ label: "Delhi" });
   await expect(page.locator(".coverage-box strong")).toContainText("regulation not verified");
   await expect(page.locator("body")).toHaveCSS("overflow-x", "visible");
+});
+
+test("uploads a synthetic PDF, allows correction, and reconciles only after confirmation", async ({ page }) => {
+  await page.locator('[data-testid="pdf-upload"]').setInputFiles({
+    name: "synthetic-net-metering.pdf", mimeType: "application/pdf",
+    buffer: syntheticPdf("CreditTrail Synthetic Net Metering Statement | Billing Period: January 2026 | Energy Imported: 200 kWh | Energy Exported: 320 kWh | Opening Energy Credit: 0 kWh | Closing Energy Credit: 120 kWh | Credit Unit: kWh"),
+  });
+  await expect(page.getByTestId("pdf-review")).toBeVisible();
+  await expect(page.getByTestId("pdf-review")).toContainText("Page 1:");
+  await expect(page.getByText(/review guidance, not proof/)).toBeVisible();
+  await page.getByTestId("pdf-imported").fill("210");
+  await page.getByTestId("confirm-pdf").click();
+  await expect(page.getByRole("status")).toContainText("Confirmed imported fields");
+  await expect(page.locator("#month-0")).toHaveValue("2026-01");
+  await expect(page.locator("#in-0")).toHaveValue("210");
+});
+
+test("rejects an unsupported or scanned-style PDF without changing the workspace", async ({ page }) => {
+  await page.locator('[data-testid="pdf-upload"]').setInputFiles({
+    name: "unsupported.pdf", mimeType: "application/pdf",
+    buffer: syntheticPdf("A bill image with no supported labeled fields"),
+  });
+  await expect(page.getByTestId("pdf-review")).toContainText("does not match one of the supported synthetic layouts");
+  await expect(page.locator("#month-0")).toHaveValue("2026-01");
 });
