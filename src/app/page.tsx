@@ -13,6 +13,7 @@ import {
 import { REGIONS, getRegion, getSuggestedDiscoms, getPolicy, getSource } from "@/lib/registry";
 import { WORKSPACE_KEY, parseWorkspace, type Workspace } from "@/lib/workspace";
 import { makeClarificationDraft } from "@/lib/clarification";
+import { extractPdfText, parseExtractedPages, type ExtractedField, type ParsedBill } from "@/lib/pdf-import";
 
 const count = (n: number) => new Intl.NumberFormat("en-IN", { maximumFractionDigits: 3 }).format(n);
 const formatMonth = (month: string) => {
@@ -34,6 +35,10 @@ export default function Home() {
   const [notice, setNotice] = useState("");
   const hydrated = useRef(false);
   const uploadRef = useRef<HTMLInputElement>(null);
+  const pdfUploadRef = useRef<HTMLInputElement>(null);
+  const [pdfDraft, setPdfDraft] = useState<ParsedBill | null>(null);
+  const [pdfValues, setPdfValues] = useState({ month: "", importedKwh: "", exportedKwh: "", openingCredit: "", closingCredit: "" });
+  const [pdfNotice, setPdfNotice] = useState("");
   const profile = getPolicy(regionId);
   const region = getRegion(regionId);
   const suggestions = getSuggestedDiscoms(regionId);
@@ -105,6 +110,31 @@ export default function Home() {
     const blob = new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
     const url = URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="credittrail-workspace.json";a.click();URL.revokeObjectURL(url);
   };
+  const beginPdfImport = async (file: File | undefined) => {
+    if (!file) return;
+    setPdfDraft(null); setPdfNotice("Reading selectable PDF text locally…");
+    try {
+      const parsed = parseExtractedPages(await extractPdfText(file));
+      setPdfDraft(parsed);
+      setPdfValues({ month: parsed.month?.value ?? "", importedKwh: String(parsed.importedKwh?.value ?? ""), exportedKwh: String(parsed.exportedKwh?.value ?? ""), openingCredit: String(parsed.openingCredit?.value ?? ""), closingCredit: String(parsed.closingCredit?.value ?? "") });
+      setPdfNotice(parsed.adapterId === "none" ? "No supported bill layout was recognized." : "Review every extracted value, then confirm it before reconciliation.");
+    } catch (error) {
+      setPdfDraft({ adapterId: "error", layoutLabel: "PDF could not be read", warnings: [error instanceof Error && /password|encrypt/i.test(error.message) ? "This PDF is password-protected or encrypted. Unlock it locally and try again; the app does not request or store passwords." : error instanceof Error ? error.message : "The PDF could not be read safely." ] });
+      setPdfNotice("Import stopped safely; no bill values were changed.");
+    }
+  };
+  const confirmPdfImport = () => {
+    if (!pdfDraft || pdfDraft.adapterId === "none" || pdfDraft.adapterId === "error") return;
+    const imported = Number(pdfValues.importedKwh), exported = Number(pdfValues.exportedKwh);
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(pdfValues.month) || !Number.isFinite(imported) || !Number.isFinite(exported) || imported < 0 || exported < 0) { setPdfNotice("Confirm a valid month plus non-negative imported and exported kWh before continuing."); return; }
+    const closing = pdfValues.closingCredit === "" ? null : Number(pdfValues.closingCredit);
+    const opening = Number(pdfValues.openingCredit);
+    if (pdfValues.openingCredit === "" || (closing !== null && (!Number.isFinite(closing) || closing < 0)) || !Number.isFinite(opening) || opening < 0) { setPdfNotice("Confirm a non-negative opening credit; leave closing credit blank only when it is absent from the bill."); return; }
+    const mode = pdfDraft.mode ?? audit.mode;
+    setAudit(before => ({ ...before, mode, initialCredit: opening, periods: [{ month: pdfValues.month, importedKwh: imported, exportedKwh: exported, reportedClosingCredit: closing }] }));
+    setPdfNotice("Confirmed imported fields and loaded one period into the reconciliation workspace. Review the result and any required rates.");
+  };
+  const evidenceLabel = (candidate: ExtractedField<string | number> | undefined) => candidate ? `Page ${candidate.source.page}: “${candidate.source.text}” · ${candidate.confidence} confidence` : "Not found — enter manually if known";
   const downloadGuide = result.rows.length ? `${result.rows.length} periods calculated` : "No supported calculations";
   const source = getSource(profile.sourceIds[0]);
   return <div className="site">
@@ -178,6 +208,24 @@ export default function Home() {
               </div>
               <div className="table-actions"><button className="addbtn" type="button" disabled={audit.periods.length >= 24} onClick={() => setAudit(a => ({...a,periods:[...a.periods,{month:nextMonth(a.periods[a.periods.length-1].month),importedKwh:0,exportedKwh:0,reportedClosingCredit:null}]}))}><Plus size={17}/> Add billing month</button><span>Changes update results automatically</span></div>
               <div className="json-actions"><button type="button" onClick={exportWorkspace}><Database size={16}/> Export JSON workspace</button><button type="button" onClick={()=>uploadRef.current?.click()}><UploadCloud size={16}/> Import JSON</button><input ref={uploadRef} type="file" accept=".json,application/json" style={{display:"none"}} onChange={e=>{void loadJson(e.target.files?.[0]);e.target.value=""}}/><button type="button" onClick={clearLocal}><XCircle size={16}/> Clear local data</button></div>
+              <section className="pdf-import" aria-labelledby="pdf-import-heading">
+                <div className="pdf-import-heading"><div><span className="small-heading">SMART BILL IMPORT / NO OCR</span><h3 id="pdf-import-heading">Read a text-based PDF locally</h3></div><FileDown size={18}/></div>
+                <p className="hint">Synthetic layouts only in this milestone. Your PDF is read in this browser and is not uploaded. Scanned, encrypted and unsupported layouts are rejected safely.</p>
+                <input ref={pdfUploadRef} data-testid="pdf-upload" type="file" accept="application/pdf,.pdf" hidden onChange={e=>{void beginPdfImport(e.target.files?.[0]);e.target.value=""}}/>
+                <button className="addbtn" type="button" onClick={()=>pdfUploadRef.current?.click()}>Choose PDF to review</button>
+                {pdfNotice&&<p className="local-notice" role="status">{pdfNotice}</p>}
+                {pdfDraft&&<div className="pdf-review" data-testid="pdf-review">
+                  <strong>{pdfDraft.layoutLabel}</strong>
+                  {pdfDraft.warnings.map(warning=><p className="pdf-warning" key={warning}><AlertTriangle size={14}/>{warning}</p>)}
+                  {pdfDraft.adapterId !== "none" && pdfDraft.adapterId !== "error" && <>
+                    <p className="pdf-guidance">Extracted values are review guidance, not proof of correctness. Confirm or correct every field below.</p>
+                    <label className="input-block"><span>Billing month</span><input data-testid="pdf-month" value={pdfValues.month} onChange={e=>setPdfValues(v=>({...v,month:e.target.value}))}/><small>{evidenceLabel(pdfDraft.month)}</small></label>
+                    <div className="pdf-fields"><label className="input-block"><span>Imported kWh</span><input data-testid="pdf-imported" type="number" min="0" value={pdfValues.importedKwh} onChange={e=>setPdfValues(v=>({...v,importedKwh:e.target.value}))}/><small>{evidenceLabel(pdfDraft.importedKwh)}</small></label><label className="input-block"><span>Exported kWh</span><input data-testid="pdf-exported" type="number" min="0" value={pdfValues.exportedKwh} onChange={e=>setPdfValues(v=>({...v,exportedKwh:e.target.value}))}/><small>{evidenceLabel(pdfDraft.exportedKwh)}</small></label></div>
+                    <div className="pdf-fields"><label className="input-block"><span>Opening credit ({pdfDraft.creditUnit?.value ?? "unit to confirm"})</span><input data-testid="pdf-opening" type="number" min="0" value={pdfValues.openingCredit} onChange={e=>setPdfValues(v=>({...v,openingCredit:e.target.value}))}/><small>{evidenceLabel(pdfDraft.openingCredit)}</small></label><label className="input-block"><span>Closing credit ({pdfDraft.creditUnit?.value ?? "unit to confirm"})</span><input data-testid="pdf-closing" type="number" min="0" value={pdfValues.closingCredit} onChange={e=>setPdfValues(v=>({...v,closingCredit:e.target.value}))}/><small>{evidenceLabel(pdfDraft.closingCredit)}</small></label></div>
+                    <button className="downloadbutton" data-testid="confirm-pdf" type="button" onClick={confirmPdfImport}>Confirm reviewed fields and reconcile</button>
+                  </>}
+                </div>}
+              </section>
               {notice&&<p className="local-notice" role="status">{notice}</p>}
               <div className="trustnote"><ShieldCheck size={19}/><p>Workspace data is saved as JSON in this browser on this device; it is not sent to our server. Avoid entering personal account numbers. You can export or clear local data.</p></div>
             </div>

@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const baseURL = "http://127.0.0.1:3100";
+const baseURL = "http://127.0.0.1:3103";
 
 export default defineConfig({
   testDir: "./e2e",
@@ -11,8 +11,8 @@ export default defineConfig({
   use: { baseURL, trace: "on-first-retry" },
   webServer: {
     command: process.platform === "win32"
-      ? "npm.cmd run build && npm.cmd run start -- -p 3100"
-      : "npm run build && npm run start -- -p 3100",
+      ? "npm.cmd run build && npm.cmd run start -- -p 3103"
+      : "npm run build && npm run start -- -p 3103",
     url: baseURL,
     env: { PLAYWRIGHT_TEST: "1" },
     reuseExistingServer: !process.env.CI,
