@@ -12,6 +12,7 @@ export interface BillingPeriod {
   importedKwh: number;
   exportedKwh: number;
   adjustment?: number;
+  reportedOpeningCredit?: number | null;
   reportedClosingCredit: number | null;
 }
 
@@ -31,6 +32,7 @@ export interface AuditRow {
   exportedKwh: number;
   adjustment: number;
   openingCredit: number;
+  reportedOpeningCredit: number | null;
   closingCredit: number;
   energyCharge: number;
   reportedClosingCredit: number | null;
@@ -128,6 +130,7 @@ export function reconcile(input: AuditInput): AuditResult {
       month: period.month, importedKwh: period.importedKwh, exportedKwh: period.exportedKwh,
       adjustment,
       openingCredit, closingCredit, energyCharge,
+      reportedOpeningCredit: period.reportedOpeningCredit ?? null,
       reportedClosingCredit: reported, difference, status,
       creditUnit: input.mode === "net-metering" ? "kWh" : "INR", notes,
       formula: input.mode === "net-metering"

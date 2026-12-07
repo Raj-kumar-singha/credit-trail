@@ -21,7 +21,7 @@ export function parseWorkspace(raw: string): Workspace | null {
     const audit = value.audit as Partial<AuditInput>;
     if (!["net-metering","net-billing","gross-metering"].includes(String(audit.mode)) || !Array.isArray(audit.periods) || audit.periods.length > 24 || audit.periods.length < 1 || typeof audit.timeOfDay !== "boolean" || typeof audit.initialCredit !== "number") return null;
     for (const p of audit.periods) {
-      if (!p || typeof p !== "object" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(String(p.month)) || typeof p.importedKwh !== "number" || typeof p.exportedKwh !== "number" || (p.adjustment !== undefined && typeof p.adjustment !== "number") || !(p.reportedClosingCredit === null || typeof p.reportedClosingCredit === "number")) return null;
+      if (!p || typeof p !== "object" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(String(p.month)) || typeof p.importedKwh !== "number" || typeof p.exportedKwh !== "number" || (p.adjustment !== undefined && typeof p.adjustment !== "number") || !(p.reportedOpeningCredit === undefined || p.reportedOpeningCredit === null || typeof p.reportedOpeningCredit === "number") || !(p.reportedClosingCredit === null || typeof p.reportedClosingCredit === "number")) return null;
     }
     return value as Workspace;
   } catch { return null; }

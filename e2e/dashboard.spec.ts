@@ -45,7 +45,7 @@ test("adjusts a month and recalculates the illustrative credit", async ({ page }
 
 test("keeps net metering kWh and net billing INR displays distinct", async ({ page }) => {
   await expect(page.getByText("Credit unit: kWh")).toBeVisible();
-  await page.getByRole("button", { name: /Net billing/ }).click();
+  await page.getByRole("button", { name: /Net billing/ }).click(); await page.getByRole("button", { name: /Net billing/ }).click();
   await page.locator(".settings-grid input").nth(1).fill("6");
   await page.locator(".settings-grid input").nth(2).fill("3");
   await page.getByTestId("confirm-tariffs").check();
@@ -88,7 +88,7 @@ test("remains usable at a 360px mobile viewport", async ({ page }) => {
 
 test("downloads a month-by-month evidence report with limitations", async ({ page }) => {
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Download evidence report" }).click();
+  await page.getByRole("button", { name: "Download text report" }).click();
   const file = await download;
   expect(file.suggestedFilename()).toBe("credittrail-evidence-report.txt");
   const path = await file.path();
@@ -129,7 +129,7 @@ test("invalidates source evidence after a related manual edit", async ({ page })
   await page.locator('[data-testid="pdf-upload"]').setInputFiles({ name: "evidence.pdf", mimeType: "application/pdf", buffer: syntheticPdf("CreditTrail Synthetic Net Metering Statement | Billing Period: May 2026 | Energy Imported: 2 kWh | Energy Exported: 4 kWh | Opening Energy Credit: 20 kWh | Closing Energy Credit: 22 kWh | Credit Unit: kWh") });
   await page.getByTestId("pdf-opening").fill("20"); await page.getByTestId("pdf-unit").selectOption("kWh"); await page.getByTestId("confirm-pdf").click();
   await page.locator("#in-4").fill("999");
-  const downloadEvent = page.waitForEvent("download"); await page.getByRole("button", { name: "Download evidence report" }).click();
+  const downloadEvent = page.waitForEvent("download"); await page.getByRole("button", { name: "Download text report" }).click();
   const download = await downloadEvent; const text = await readFile(await download.path()!, "utf8"); expect(text).not.toContain("Energy Imported: 2 kWh");
 });
 
