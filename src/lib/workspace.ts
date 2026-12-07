@@ -1,7 +1,9 @@
 import type { AuditInput } from "./reconcile";
 import { isKnownRegion } from "./registry";
+import type { ConfirmedPdfFieldEvidence } from "./pdf-import";
 export const WORKSPACE_KEY = "credittrail-india-workspace-v2";
-export interface Workspace { version: 2; regionId: string; provider: string; audit: AuditInput; }
+export interface Workspace { version: 2; regionId: string; provider: string; audit: AuditInput; pdfEvidence?: ConfirmedPdfFieldEvidence[]; }
+const validEvidenceFields = new Set(["month", "importedKwh", "exportedKwh", "openingCredit", "closingCredit", "creditUnit"]);
 export function parseWorkspace(raw: string): Workspace | null {
   try {
     if (raw.length > 500_000) return null;
@@ -9,6 +11,13 @@ export function parseWorkspace(raw: string): Workspace | null {
     if (!data || typeof data !== "object") return null;
     const value = data as Partial<Workspace>;
     if (value.version !== 2 || !value.regionId || !isKnownRegion(value.regionId) || typeof value.provider !== "string" || value.provider.length > 100 || !value.audit) return null;
+    if (value.pdfEvidence !== undefined) {
+      if (!Array.isArray(value.pdfEvidence) || value.pdfEvidence.length > 144) return null;
+      for (const evidence of value.pdfEvidence) {
+        if (!evidence || typeof evidence !== "object" || !validEvidenceFields.has(String(evidence.field)) || typeof evidence.parserId !== "string" || evidence.parserId.length > 100 || typeof evidence.sourcePage !== "number" || !Number.isInteger(evidence.sourcePage) || evidence.sourcePage < 0 || evidence.sourcePage > 24 || typeof evidence.sourceText !== "string" || evidence.sourceText.length > 1000 || !["unchanged", "corrected", "manually-entered"].includes(String(evidence.correctionStatus))) return null;
+        if (!(evidence.extractedValue === null || typeof evidence.extractedValue === "string" || typeof evidence.extractedValue === "number") || !(evidence.correctedValue === null || typeof evidence.correctedValue === "string" || typeof evidence.correctedValue === "number")) return null;
+      }
+    }
     const audit = value.audit as Partial<AuditInput>;
     if (!["net-metering","net-billing","gross-metering"].includes(String(audit.mode)) || !Array.isArray(audit.periods) || audit.periods.length > 24 || audit.periods.length < 1 || typeof audit.timeOfDay !== "boolean" || typeof audit.initialCredit !== "number") return null;
     for (const p of audit.periods) {

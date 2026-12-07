@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 
 function syntheticPdf(text: string) {
   const stream = `BT /F1 12 Tf 50 750 Td (${text.replace(/([\\()])/g, "\\$1")}) Tj ET`;
@@ -45,6 +46,9 @@ test("adjusts a month and recalculates the illustrative credit", async ({ page }
 test("keeps net metering kWh and net billing INR displays distinct", async ({ page }) => {
   await expect(page.getByText("Credit unit: kWh")).toBeVisible();
   await page.getByRole("button", { name: /Net billing/ }).click();
+  await page.locator(".settings-grid input").nth(1).fill("6");
+  await page.locator(".settings-grid input").nth(2).fill("3");
+  await page.getByTestId("confirm-tariffs").check();
   await expect(page.locator(".unit-badge")).not.toContainText("kWh");
   await expect(page.getByText(/Opening credit \(/)).toBeVisible();
   await expect(page.getByText("Opening credit (kWh)")).toHaveCount(0);
@@ -85,16 +89,26 @@ test("remains usable at a 360px mobile viewport", async ({ page }) => {
 test("uploads a synthetic PDF, allows correction, and reconciles only after confirmation", async ({ page }) => {
   await page.locator('[data-testid="pdf-upload"]').setInputFiles({
     name: "synthetic-net-metering.pdf", mimeType: "application/pdf",
-    buffer: syntheticPdf("CreditTrail Synthetic Net Metering Statement | Billing Period: January 2026 | Energy Imported: 200 kWh | Energy Exported: 320 kWh | Opening Energy Credit: 0 kWh | Closing Energy Credit: 120 kWh | Credit Unit: kWh"),
+    buffer: syntheticPdf("CreditTrail Synthetic Net Metering Statement | Billing Period: May 2026 | Energy Imported: 200 kWh | Energy Exported: 320 kWh | Opening Energy Credit: 0 kWh | Closing Energy Credit: 120 kWh | Credit Unit: kWh"),
   });
   await expect(page.getByTestId("pdf-review")).toBeVisible();
   await expect(page.getByTestId("pdf-review")).toContainText("Page 1:");
   await expect(page.getByText(/review guidance, not proof/)).toBeVisible();
   await page.getByTestId("pdf-imported").fill("210");
+  await page.getByTestId("pdf-opening").fill("0");
+  await page.getByTestId("pdf-unit").selectOption("kWh");
   await page.getByTestId("confirm-pdf").click();
   await expect(page.getByRole("status")).toContainText("Confirmed imported fields");
   await expect(page.locator("#month-0")).toHaveValue("2026-01");
-  await expect(page.locator("#in-0")).toHaveValue("210");
+  await expect(page.locator("#month-4")).toHaveValue("2026-05");
+  await expect(page.locator("#in-4")).toHaveValue("210");
+  const evidenceDownload = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export JSON evidence" }).click();
+  const evidencePath = await (await evidenceDownload).path();
+  expect(evidencePath).not.toBeNull();
+  const evidenceText = await readFile(evidencePath!, "utf8");
+  expect(evidenceText).toContain('"sourcePage"');
+  expect(evidenceText).toContain('"parserId"');
 });
 
 test("rejects an unsupported or scanned-style PDF without changing the workspace", async ({ page }) => {
@@ -104,4 +118,33 @@ test("rejects an unsupported or scanned-style PDF without changing the workspace
   });
   await expect(page.getByTestId("pdf-review")).toContainText("does not match one of the supported synthetic layouts");
   await expect(page.locator("#month-0")).toHaveValue("2026-01");
+});
+
+test("requires explicit confirmation before replacing a duplicate month", async ({ page }) => {
+  await page.locator('[data-testid="pdf-upload"]').setInputFiles({
+    name: "duplicate-month.pdf", mimeType: "application/pdf",
+    buffer: syntheticPdf("CreditTrail Synthetic Net Metering Statement | Billing Period: January 2026 | Energy Imported: 1 kWh | Energy Exported: 2 kWh | Opening Energy Credit: 0 kWh | Closing Energy Credit: 1 kWh | Credit Unit: kWh"),
+  });
+  await page.getByTestId("pdf-imported").fill("3");
+  await page.getByTestId("pdf-opening").fill("0");
+  await page.getByTestId("pdf-unit").selectOption("kWh");
+  await page.getByTestId("confirm-pdf").click();
+  await expect(page.getByRole("status")).toContainText("already exists");
+  await page.getByTestId("confirm-pdf").click();
+  await expect(page.getByRole("status")).toContainText("Confirmed imported fields");
+  await expect(page.locator("#in-0")).toHaveValue("3");
+  await expect(page.locator("#month-1")).toHaveValue("2026-02");
+});
+
+test("rejects a non-consecutive imported month without changing history", async ({ page }) => {
+  await page.locator('[data-testid="pdf-upload"]').setInputFiles({
+    name: "out-of-order.pdf", mimeType: "application/pdf",
+    buffer: syntheticPdf("CreditTrail Synthetic Net Metering Statement | Billing Period: June 2026 | Energy Imported: 1 kWh | Energy Exported: 2 kWh | Closing Energy Credit: 1 kWh | Credit Unit: kWh"),
+  });
+  await page.getByTestId("pdf-opening").fill("0");
+  await page.getByTestId("pdf-unit").selectOption("kWh");
+  await page.getByTestId("confirm-pdf").click();
+  await expect(page.getByRole("status")).toContainText("not consecutive");
+  await expect(page.locator("#month-0")).toHaveValue("2026-01");
+  await expect(page.locator("#month-4")).toHaveCount(0);
 });

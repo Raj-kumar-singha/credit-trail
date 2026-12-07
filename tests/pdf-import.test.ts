@@ -15,9 +15,9 @@ test("synthetic net-metering PDF layout extracts explicit fields with page evide
   assert.equal(result.mode, "net-metering");
   assert.equal(result.month?.value, "2026-01");
   assert.equal(result.closingCredit?.value, 120);
+  assert.equal(result.closingCredit?.parserId, "synthetic-net-metering");
   assert.deepEqual(result.closingCredit?.source, { page: 2, text: "Closing Energy Credit: 120 kWh" });
 });
-
 test("synthetic net-billing layout preserves INR and does not convert it to kWh", () => {
   const result = parseExtractedPages([{ page: 1, text: [
     "CreditTrail Synthetic Net Billing Statement",
@@ -32,6 +32,7 @@ test("synthetic net-billing layout preserves INR and does not convert it to kWh"
   assert.equal(result.creditUnit?.value, "INR");
   assert.equal(result.closingCredit?.value, 180);
   assert.equal(result.closingCredit?.source.text, "Closing Monetary Credit: INR 180");
+  assert.equal(result.creditUnit?.parserId, "synthetic-net-billing");
 });
 
 test("generic layout allows correction guidance and reports missing explicit values", () => {
@@ -79,3 +80,4 @@ test("file boundaries reject oversized and non-PDF inputs before PDF.js loads", 
   await assert.rejects(() => extractPdfText(new File([new Uint8Array(10_000_001)], "large.pdf", { type: "application/pdf" })), /smaller than 10 MB/);
   await assert.rejects(() => extractPdfText(new File(["not a pdf"], "bill.txt", { type: "text/plain" })), /Choose a PDF/);
 });
+
