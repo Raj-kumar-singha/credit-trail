@@ -1,0 +1,7 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { isValidWorkspaceData } from "../src/lib/workspace-validation.ts";
+const region = (id: string) => id === "west-bengal";
+const base = () => ({version:2,regionId:"west-bengal",provider:"Synthetic",audit:{mode:"net-metering",initialCredit:0,timeOfDay:false,periods:[{month:"2026-01",importedKwh:1,exportedKwh:2,reportedClosingCredit:null}]}});
+test("workspace validation accepts bounded evidence and reported openings", () => { const value = base() as any; value.audit.periods[0].reportedOpeningCredit = 4; value.pdfEvidence = [{month:"2026-01",field:"openingCredit",parserId:"synthetic",sourcePage:1,sourceText:"Opening 4 kWh",extractedValue:4,correctedValue:4,correctionStatus:"unchanged"}]; assert.equal(isValidWorkspaceData(value, region), true); });
+test("workspace validation rejects invalid evidence provenance and oversized history", () => { const value = base() as any; value.pdfEvidence = [{month:"2026-01",field:"openingCredit",parserId:"synthetic",sourcePage:99,sourceText:"x",extractedValue:0,correctedValue:0,correctionStatus:"unchanged"}]; assert.equal(isValidWorkspaceData(value, region), false); value.pdfEvidence = undefined; value.audit.periods = Array.from({length:25},(_,i)=>({...value.audit.periods[0],month:`2026-${String((i%12)+1).padStart(2,"0")}`})); assert.equal(isValidWorkspaceData(value, region), false); });
