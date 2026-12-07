@@ -16,7 +16,7 @@ Open http://localhost:3000. Try the fictional values; select any Indian state/UT
 
 ## Testing
 
-Use the deterministic Node suite for calculation and registry coverage, then run the browser workflow suite. Playwright owns its test server: it builds an isolated `.next-playwright` output and starts the app on port 3100, so it does not depend on a manually running localhost:3000 server.
+Use the deterministic Node suite for calculation, registry and parser coverage, then run the browser workflow suite. Playwright owns its test server: it builds an isolated `.next-playwright` output and starts the app on port 3104, so it does not depend on a manually running localhost:3000 server.
 
 ```bash
 npm ci
@@ -31,7 +31,7 @@ The browser tests use fictional data only. They cover initial render, month insp
 
 Milestone 2 adds a browser-local Smart Bill Import panel for three synthetic selectable-text PDF layouts. It shows page/text evidence and review guidance, requires confirmation or correction before reconciliation, and rejects OCR/scanned, encrypted, unsupported, or oversized inputs. PDF text and files are not sent to a server. Real DISCOM layouts and tariff verification remain unsupported.
 
-Run `npm run build` before deploying. On this creation environment **npm registry was not accessible**, so dependency installation and a browser-integrated Next.js production build were **not verified here**. Calculation unit tests and JSON integrity checks were run separately.
+Run `npm run build` before deploying. The browser importer supports only three synthetic selectable-text PDF layouts; it is not a real DISCOM parser or tariff verifier.
 
 ## How India-wide coverage actually works
 - **All 28 states + 8 UTs** are listed in `data/registry/regions.json`.
@@ -76,13 +76,13 @@ credittrail-audit/
 ```
 
 ## Tests and releases
-`npm run test` executes tests with the Node.js built-in runner, no extra test framework required for the pure engine. `npm run typecheck` and `npm run build` need the npm dependencies. Create and commit `package-lock.json` after installing, then switch CI to `npm ci` for reproducible runs. Protect the 25 December 2026 deadline; **aim to submit by 23 December**.
+`npm run test` executes tests with the Node.js built-in runner. `npm run typecheck`, `npm run build`, and `npx playwright test` are also required before a release. Protect the 25 December 2026 deadline; **aim to submit by 23 December**.
 
 ## Market position
 Direct overlap exists with INDEM, KikoBits, BillTrends and utility tools. The **research hypothesis**, not a proven unique patentable feature, is an extremely transparent, privacy-first, policy-provenance-driven multi-month solar credit continuity workspace, without mandatory signup. Read `docs/research/COMPETITOR_AND_MARKET_ANALYSIS.md` before making originality claims.
 
 ## What remains to build
-PDF import beyond the three synthetic text layouts; OCR; true DISCOM/state-by-state verified tariff profiles; end-of-year settlement models across regions; automated official policy refresh/review, full audit trail explanation UI and user-tested reports; live deployment. Do not claim these features work yet.
+OCR; real DISCOM layout coverage beyond the three synthetic text layouts; true DISCOM/state-by-state verified tariff profiles; end-of-year settlement models across regions; automated official policy refresh/review, full audit trail explanation UI and user-tested reports; live deployment. Do not claim these features work yet.
 
 ## Official resources
 - Challenge: https://www.geeksforgeeks.org/build-with-codex-access-code#challenge
