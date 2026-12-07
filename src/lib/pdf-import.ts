@@ -60,15 +60,22 @@ const monthValue = (raw: string) => {
 
 const numberValue = (raw: string) => Number(raw.replace(/,/g, ""));
 const lines = (pages: ExtractedPage[]) => pages.flatMap(page => page.text.split(/\r?\n/).map(text => ({ page: page.page, text: text.trim() })).filter(x => x.text));
-const find = (pages: ExtractedPage[], pattern: RegExp) => lines(pages).map(line => ({ ...line, match: line.text.match(pattern) })).find(x => x.match);
 const parseCommon = (pages: ExtractedPage[], patterns: { month: RegExp; imported: RegExp; exported: RegExp; opening?: RegExp; closing?: RegExp; unit?: RegExp }, adapterId: string, layoutLabel: string, mode?: MeteringMode): ParsedBill => {
   const result: ParsedBill = { adapterId, layoutLabel, mode, warnings: [] };
-  const month = find(pages, patterns.month);
-  const imported = find(pages, patterns.imported);
-  const exported = find(pages, patterns.exported);
-  const opening = patterns.opening && find(pages, patterns.opening);
-  const closing = patterns.closing && find(pages, patterns.closing);
-  const unit = patterns.unit && find(pages, patterns.unit);
+  const pick = (pattern: RegExp, label: string) => {
+    const matches = lines(pages).map(line => ({ ...line, match: line.text.match(pattern) })).filter(x => x.match);
+    if (matches.length > 1) {
+      result.warnings.push(`Ambiguous ${label}: found ${matches.length} explicit candidates. No value was selected; review and enter it manually.`);
+      return undefined;
+    }
+    return matches[0];
+  };
+  const month = pick(patterns.month, "billing month");
+  const imported = pick(patterns.imported, "imported energy");
+  const exported = pick(patterns.exported, "exported energy");
+  const opening = patterns.opening && pick(patterns.opening, "opening credit");
+  const closing = patterns.closing && pick(patterns.closing, "closing credit");
+  const unit = patterns.unit && pick(patterns.unit, "credit unit");
   if (month?.match) { const value = monthValue(month.match[1]); if (value) result.month = field(value, month.page, month.text, "Confirm the billing month matches the bill."); }
   if (imported?.match) result.importedKwh = field(numberValue(imported.match[1]), imported.page, imported.text, "Confirm this is imported energy, not a charge or meter reading.");
   if (exported?.match) result.exportedKwh = field(numberValue(exported.match[1]), exported.page, exported.text, "Confirm this is exported energy, not a rupee credit.");
