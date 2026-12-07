@@ -1,10 +1,2 @@
-import test from "node:test";
-import assert from "node:assert/strict";
-
-test("running app serves the CreditTrail workspace shell", async () => {
-  const response = await fetch("http://localhost:3000");
-  assert.equal(response.status, 200);
-  const html = await response.text();
-  assert.match(html, /CreditTrail/);
-  assert.match(html, /workspace/);
-});
+// Browser smoke coverage lives in e2e/dashboard.spec.ts so Playwright can own
+// the app lifecycle through playwright.config.ts webServer.

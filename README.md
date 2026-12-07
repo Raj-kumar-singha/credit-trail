@@ -14,6 +14,21 @@ npm run dev
 ```
 Open http://localhost:3000. Try the fictional values; select any Indian state/UT, select or type your DISCOM, switch modes, edit multiple months, and export/reimport workspace JSON. **Do not enter identifiers or secrets.** The app is not yet formally verified across the full India regulatory market.
 
+## Testing
+
+Use the deterministic Node suite for calculation and registry coverage, then run the browser workflow suite. Playwright owns its test server: it builds an isolated `.next-playwright` output and starts the app on port 3100, so it does not depend on a manually running localhost:3000 server.
+
+```bash
+npm ci
+npm run test
+npm run typecheck
+npm run build
+npx playwright install chromium   # first local run
+npx playwright test
+```
+
+The browser tests use fictional data only. They cover initial render, month inspection, adjustment recalculation, kWh versus INR units, unverified-region warnings, JSON import/export, and a 360px mobile viewport. They do not certify tariffs, prove overbilling, parse PDFs, or validate real utility bills. CI installs Chromium and its system dependencies before running the same suite.
+
 Run `npm run build` before deploying. On this creation environment **npm registry was not accessible**, so dependency installation and a browser-integrated Next.js production build were **not verified here**. Calculation unit tests and JSON integrity checks were run separately.
 
 ## How India-wide coverage actually works
