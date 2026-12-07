@@ -99,6 +99,40 @@ test("downloads a month-by-month evidence report with limitations", async ({ pag
   expect(text).toContain("2026-01");
 });
 
+test("retains PDF evidence after reload and supports consecutive multi-month imports", async ({ page }) => {
+  await page.evaluate(() => localStorage.removeItem("credittrail-india-workspace-v2")); await page.reload(); await page.waitForTimeout(500);
+  const upload = async (month: string, opening: string, closing: string) => {
+    await page.locator('[data-testid="pdf-upload"]').setInputFiles({ name: `${month}.pdf`, mimeType: "application/pdf", buffer: syntheticPdf(`CreditTrail Synthetic Net Metering Statement | Billing Period: ${month} | Energy Imported: 200 kWh | Energy Exported: 320 kWh | Opening Energy Credit: ${opening} kWh | Closing Energy Credit: ${closing} kWh | Credit Unit: kWh`) });
+    await page.getByTestId("pdf-opening").fill(opening); await page.getByTestId("pdf-unit").selectOption("kWh"); await page.getByTestId("confirm-pdf").click();
+    const notice = await page.getByRole("status").textContent(); const carry = notice?.match(/closing credit \(([-\d.]+)/)?.[1];
+    if (carry) { await page.getByTestId("pdf-opening").fill(carry); await page.getByTestId("confirm-pdf").click(); }
+    await expect(page.getByRole("status")).toContainText("Confirmed imported fields");
+  };
+  await upload("May 2026", "0", "120");
+  await expect(page.locator("#month-4")).toHaveValue("2026-05");
+  await upload("June 2026", "120", "180");
+  await page.reload(); await page.waitForTimeout(500); await expect(page.locator("#month-4")).toHaveValue("2026-05"); await expect(page.locator("#month-5")).toHaveValue("2026-06");
+  const downloadEvent = page.waitForEvent("download"); await page.getByRole("button", { name: "Export JSON evidence" }).click();
+  const download = await downloadEvent; const text = await readFile(await download.path()!, "utf8"); expect(text.match(/"month"/g)?.length).toBeGreaterThan(5);
+});
+
+test("rejects mode changes and inconsistent carry-forward without changing history", async ({ page }) => {
+  await page.locator('[data-testid="pdf-upload"]').setInputFiles({ name: "billing.pdf", mimeType: "application/pdf", buffer: syntheticPdf("CreditTrail Synthetic Net Billing Statement | Bill Month: May 2026 | Grid Import Energy: 2 kWh | Solar Export Energy: 4 kWh | Opening Monetary Credit: 10 INR | Closing Monetary Credit: 20 INR | Credit Unit: INR") });
+  await page.getByTestId("pdf-unit").selectOption("INR"); await page.getByTestId("confirm-pdf").click();
+  await expect(page.getByRole("status")).toContainText("different metering mode"); await expect(page.locator("#month-4")).toHaveCount(0);
+  await page.locator('[data-testid="pdf-upload"]').setInputFiles({ name: "bad-carry.pdf", mimeType: "application/pdf", buffer: syntheticPdf("CreditTrail Synthetic Net Metering Statement | Billing Period: June 2026 | Energy Imported: 2 kWh | Energy Exported: 4 kWh | Opening Energy Credit: 999 kWh | Closing Energy Credit: 2 kWh | Credit Unit: kWh") });
+  await page.getByTestId("pdf-opening").fill("999"); await page.getByTestId("pdf-unit").selectOption("kWh"); await page.getByTestId("confirm-pdf").click();
+  await expect(page.getByRole("status")).toContainText("does not match the preceding");
+});
+
+test("invalidates source evidence after a related manual edit", async ({ page }) => {
+  await page.locator('[data-testid="pdf-upload"]').setInputFiles({ name: "evidence.pdf", mimeType: "application/pdf", buffer: syntheticPdf("CreditTrail Synthetic Net Metering Statement | Billing Period: May 2026 | Energy Imported: 2 kWh | Energy Exported: 4 kWh | Opening Energy Credit: 20 kWh | Closing Energy Credit: 22 kWh | Credit Unit: kWh") });
+  await page.getByTestId("pdf-opening").fill("20"); await page.getByTestId("pdf-unit").selectOption("kWh"); await page.getByTestId("confirm-pdf").click();
+  await page.locator("#in-4").fill("999");
+  const downloadEvent = page.waitForEvent("download"); await page.getByRole("button", { name: "Download evidence report" }).click();
+  const download = await downloadEvent; const text = await readFile(await download.path()!, "utf8"); expect(text).not.toContain("Energy Imported: 2 kWh");
+});
+
 test("uploads a synthetic PDF, allows correction, and reconciles only after confirmation", async ({ page }) => {
   await page.locator('[data-testid="pdf-upload"]').setInputFiles({
     name: "synthetic-net-metering.pdf", mimeType: "application/pdf",

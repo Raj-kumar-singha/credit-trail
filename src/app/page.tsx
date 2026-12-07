@@ -34,6 +34,7 @@ export default function Home() {
   const [selectedMonth, setSelectedMonth] = useState(0);
   const [notice, setNotice] = useState("");
   const hydrated = useRef(false);
+  const [hydrationComplete, setHydrationComplete] = useState(false);
   const uploadRef = useRef<HTMLInputElement>(null);
   const pdfUploadRef = useRef<HTMLInputElement>(null);
   const [pdfDraft, setPdfDraft] = useState<ParsedBill | null>(null);
@@ -44,6 +45,7 @@ export default function Home() {
   const [pdfReplacePending, setPdfReplacePending] = useState(false);
   const [tariffsConfirmed, setTariffsConfirmed] = useState(false);
   const [pdfNotice, setPdfNotice] = useState("");
+  const [redactSourceText, setRedactSourceText] = useState(false);
   const profile = getPolicy(regionId);
   const region = getRegion(regionId);
   const suggestions = getSuggestedDiscoms(regionId);
@@ -56,13 +58,13 @@ export default function Home() {
       const parsed = parseWorkspace(raw);
       if (parsed) { setRegionId(parsed.regionId); setProvider(parsed.provider); setAudit(parsed.audit); setPdfEvidence(parsed.pdfEvidence ?? []); }
     }
-    hydrated.current = true;
+    hydrated.current = true; setHydrationComplete(true);
   }, []);
   useEffect(() => {
-    if (!hydrated.current) return;
+    if (!hydrationComplete) return;
     try { window.localStorage.setItem(WORKSPACE_KEY,JSON.stringify({version:2,regionId,provider,audit,pdfEvidence: pdfEvidence.length ? pdfEvidence : undefined} satisfies Workspace)); }
     catch { setNotice("Your browser did not allow local save. You can still export JSON."); }
-  }, [audit,regionId,provider,pdfEvidence]);
+  }, [audit,regionId,provider,pdfEvidence,hydrationComplete]);
   const pickRegion = (id: string) => {
     setRegionId(id);
     setProvider(getSuggestedDiscoms(id)[0] ?? "Other / not listed");
@@ -122,7 +124,7 @@ export default function Home() {
       "Only explicitly entered or confirmed fields are included. Fixed charges, taxes, billing-cycle differences, settlement rules, tariff validity and unsupported regulatory details are not verified.",
       "",
       "SOURCE EVIDENCE AND USER CORRECTIONS",
-      ...(activeEvidence.length ? activeEvidence.map(e => `${e.month} ${e.field}: page ${e.sourcePage}; parser ${e.parserId}; ${e.correctionStatus}; value ${String(e.correctedValue)}; source text: ${e.sourceText}`) : ["No active PDF source evidence." ]),
+      ...(activeEvidence.length ? activeEvidence.map(e => `${e.month} ${e.field}: page ${e.sourcePage}; parser ${e.parserId}; ${e.correctionStatus}; value ${String(e.correctedValue)}; source text: ${redactSourceText ? "[redacted]" : e.sourceText}`) : ["No active PDF source evidence." ]),
     ];
     const blob = new Blob([lines.join("\n")], {type:"text/plain;charset=utf-8"});
     const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = "credittrail-evidence-report.txt"; a.click(); URL.revokeObjectURL(url);
@@ -166,7 +168,7 @@ export default function Home() {
     if (pdfValues.openingCredit === "" || (closing !== null && (!Number.isFinite(closing) || closing < 0)) || !Number.isFinite(opening) || opening < 0) { setPdfNotice("Confirm a non-negative opening credit; leave closing credit blank only when it is absent from the bill."); return; }
     const importedPeriod = { month: pdfValues.month, importedKwh: imported, exportedKwh: exported, reportedClosingCredit: closing };
     if (!audit.periods.some(period => period.month === importedPeriod.month) && audit.periods.length > 0) {
-      const previous = result.rows.filter(row => row.month < importedPeriod.month).at(-1);
+      const previous = result.rows.filter(row => row.month < importedPeriod.month).sort((a, b) => a.month.localeCompare(b.month)).at(-1);
       if (previous && Math.abs(opening - previous.closingCredit) > 0.001) { setPdfNotice(`Opening credit does not match the preceding calculated closing credit (${previous.closingCredit}). Correct it before importing this month.`); return; }
     }
     const duplicate = audit.periods.some(period => period.month === importedPeriod.month);
@@ -296,7 +298,7 @@ export default function Home() {
                 </div>)}</div>
                 {mismatches > 0 ? <div className="finding-alert"><div><AlertTriangle size={19}/><strong>{mismatches} figure{mismatches > 1 ? "s" : ""} need{mismatches === 1 ? "s" : ""} clarification</strong></div><p>The reported figure differs from this illustrative model. This is NOT proof of a billing error. Verify actual state/DISCOM rules and full bill details.</p></div> : <div className="success-alert"><CheckCircle2 size={19}/><p>No mismatches among reported values under this limited model. This does not verify the full bill.</p></div>}
                 <div className="audit-readiness"><span>Data completeness</span><strong>{result.rows.filter(r=>r.reportedClosingCredit!==null).length}/{result.rows.length} reported closing balances</strong><small>{downloadGuide} • figures do not verify tariff correctness</small></div>
-                <div className="result-footer"><button type="button" className="downloadbutton" onClick={exportReport}><Download size={17}/> Export JSON evidence</button><button type="button" className="downloadbutton" onClick={exportEvidenceReport}><FileDown size={17}/> Download evidence report</button><button type="button" className="printbtn" onClick={() => window.print()}><FileDown size={16}/> Print / Save PDF</button></div>
+                <label className="checkbox-line report-redaction"><input type="checkbox" checked={redactSourceText} onChange={e=>setRedactSourceText(e.target.checked)}/> Redact source text in the downloadable report</label><div className="result-footer"><button type="button" className="downloadbutton" onClick={exportReport}><Download size={17}/> Export JSON evidence</button><button type="button" className="downloadbutton" onClick={exportEvidenceReport}><FileDown size={17}/> Download evidence report</button><button type="button" className="printbtn" onClick={() => window.print()}><FileDown size={16}/> Print / Save PDF</button></div>
               </>}
               <div className="clarification-box"><div><BookOpen size={18}/><strong>What should I ask my DISCOM?</strong></div><p>A neutral, editable request for the missing billing explanation. No accusation or claim of refund.</p><button type="button" onClick={exportClarification}>Download clarification questions <FileDown size={15}/></button></div>
               {source&&<a className="source-link" href={source.url} target="_blank" rel="noopener noreferrer"><BookOpen size={17}/><span>{source.title}<small>{source.scope}</small></span><ArrowUpRight size={16}/></a>}
