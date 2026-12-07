@@ -60,9 +60,9 @@ export default function Home() {
   }, []);
   useEffect(() => {
     if (!hydrated.current) return;
-    try { window.localStorage.setItem(WORKSPACE_KEY,JSON.stringify({version:2,regionId,provider,audit} satisfies Workspace)); }
+    try { window.localStorage.setItem(WORKSPACE_KEY,JSON.stringify({version:2,regionId,provider,audit,pdfEvidence: pdfEvidence.length ? pdfEvidence : undefined} satisfies Workspace)); }
     catch { setNotice("Your browser did not allow local save. You can still export JSON."); }
-  }, [audit,regionId,provider]);
+  }, [audit,regionId,provider,pdfEvidence]);
   const pickRegion = (id: string) => {
     setRegionId(id);
     setProvider(getSuggestedDiscoms(id)[0] ?? "Other / not listed");
@@ -87,6 +87,8 @@ export default function Home() {
   const unit = audit.mode === "net-billing" ? "₹" : "kWh";
 
   const change = (index: number, field: keyof BillingPeriod, raw: string) => {
+    const month = audit.periods[index]?.month;
+    if (month) setPdfEvidence(before => before.map(e => e.month === month ? {...e, validity:"invalidated"} : e));
     setAudit(before => ({ ...before, periods: before.periods.map((r, i) => i !== index ? r : ({...r,
       [field]: field === "month" ? raw : field === "reportedClosingCredit" && raw === "" ? null : raw === "" ? NaN : Number(raw),
     }))}));
@@ -97,7 +99,7 @@ export default function Home() {
       createdAt: new Date().toISOString(),
       disclaimer: "Illustrative partial calculation. No official DISCOM certification, overbilling conclusion, refund entitlement, or legal opinion.",
       region: {regionId, name:region?.name,provider,coverage:profile.status,policyProfile:profile.id},
-      input: audit, result, pdfEvidence: pdfEvidence.length ? pdfEvidence : undefined,
+      input: audit, result, pdfEvidence: pdfEvidence.filter(e => e.validity !== "invalidated"), invalidatedPdfEvidence: pdfEvidence.filter(e => e.validity === "invalidated"),
     };
     const file = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(file);
@@ -134,6 +136,7 @@ export default function Home() {
     const selectedMode = pdfMode || pdfDraft.mode;
     const selectedUnit = pdfUnit || pdfDraft.creditUnit?.value;
     if (!selectedMode || !selectedUnit || (selectedMode === "net-metering" && selectedUnit !== "kWh") || (selectedMode === "net-billing" && selectedUnit !== "INR")) { setPdfNotice("Select and confirm a compatible metering mode and credit unit before continuing. Net metering uses kWh; net billing uses INR."); return; }
+    if (audit.periods.length > 0 && selectedMode !== audit.mode) { setPdfNotice("This workspace already uses a different metering mode. Start a separate workspace; existing credits will not be reinterpreted."); return; }
     if (selectedMode === "net-billing" && (!Number.isFinite(audit.retailRate ?? NaN) || !Number.isFinite(audit.feedInRate ?? NaN) || (audit.retailRate ?? 0) <= 0 || (audit.feedInRate ?? 0) <= 0 || !tariffsConfirmed)) { setPdfNotice("Net billing requires independently confirmed positive retail and feed-in rates. Enter and confirm both rates before importing."); return; }
     const imported = Number(pdfValues.importedKwh), exported = Number(pdfValues.exportedKwh);
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(pdfValues.month) || !Number.isFinite(imported) || !Number.isFinite(exported) || imported < 0 || exported < 0) { setPdfNotice("Confirm a valid month plus non-negative imported and exported kWh before continuing."); return; }
@@ -141,6 +144,10 @@ export default function Home() {
     const opening = Number(pdfValues.openingCredit);
     if (pdfValues.openingCredit === "" || (closing !== null && (!Number.isFinite(closing) || closing < 0)) || !Number.isFinite(opening) || opening < 0) { setPdfNotice("Confirm a non-negative opening credit; leave closing credit blank only when it is absent from the bill."); return; }
     const importedPeriod = { month: pdfValues.month, importedKwh: imported, exportedKwh: exported, reportedClosingCredit: closing };
+    if (!audit.periods.some(period => period.month === importedPeriod.month) && audit.periods.length > 0) {
+      const previous = result.rows.filter(row => row.month < importedPeriod.month).at(-1);
+      if (previous && Math.abs(opening - previous.closingCredit) > 0.001) { setPdfNotice(`Opening credit does not match the preceding calculated closing credit (${previous.closingCredit}). Correct it before importing this month.`); return; }
+    }
     const duplicate = audit.periods.some(period => period.month === importedPeriod.month);
     if (duplicate && !pdfReplacePending) { setPdfReplacePending(true); setPdfNotice("This month already exists. Confirm again to replace that month, or correct the month to preserve existing history."); return; }
     const nextPeriods = duplicate ? audit.periods.map(period => period.month === importedPeriod.month ? importedPeriod : period) : [...audit.periods, importedPeriod].sort((a, b) => a.month.localeCompare(b.month));
@@ -154,8 +161,9 @@ export default function Home() {
     const evidenceFields: Array<[ConfirmedPdfFieldEvidence["field"], ExtractedField<string | number> | undefined, string | number | null]> = [
       ["month", pdfDraft.month, pdfValues.month], ["importedKwh", pdfDraft.importedKwh, imported], ["exportedKwh", pdfDraft.exportedKwh, exported], ["openingCredit", pdfDraft.openingCredit, opening], ["closingCredit", pdfDraft.closingCredit, closing], ["creditUnit", pdfDraft.creditUnit, selectedUnit],
     ];
-    setPdfEvidence(evidenceFields.map(([fieldName, candidate, correctedValue]) => ({ field: fieldName, parserId: candidate?.parserId ?? pdfDraft.adapterId, sourcePage: candidate?.source.page ?? 0, sourceText: candidate?.source.text ?? "Manual entry; no source value was found", extractedValue: candidate?.value ?? null, correctedValue, correctionStatus: candidate ? candidate.value === correctedValue ? "unchanged" : "corrected" : "manually-entered" })));
-    setAudit(before => ({ ...before, mode, initialCredit: opening, periods: nextPeriods }));
+    const importedEvidence: ConfirmedPdfFieldEvidence[] = evidenceFields.map(([fieldName, candidate, correctedValue]) => ({ month: importedPeriod.month, field: fieldName, parserId: candidate?.parserId ?? pdfDraft.adapterId, sourcePage: candidate?.source.page ?? 0, sourceText: candidate?.source.text ?? "Manual entry; no source value was found", extractedValue: candidate?.value ?? null, correctedValue, correctionStatus: candidate ? (candidate.value === correctedValue ? "unchanged" : "corrected") : "manually-entered", validity:"active" }));
+    setPdfEvidence(before => [...before.filter(item => item.month !== importedPeriod.month), ...importedEvidence]);
+    setAudit(before => ({ ...before, mode, periods: nextPeriods }));
     setPdfReplacePending(false);
     setPdfNotice("Confirmed imported fields and loaded one period into the reconciliation workspace. Review the result and any required rates.");
   };

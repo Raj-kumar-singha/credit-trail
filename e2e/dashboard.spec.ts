@@ -95,7 +95,7 @@ test("uploads a synthetic PDF, allows correction, and reconciles only after conf
   await expect(page.getByTestId("pdf-review")).toContainText("Page 1:");
   await expect(page.getByText(/review guidance, not proof/)).toBeVisible();
   await page.getByTestId("pdf-imported").fill("210");
-  await page.getByTestId("pdf-opening").fill("0");
+  await page.getByTestId("pdf-opening").fill("20");
   await page.getByTestId("pdf-unit").selectOption("kWh");
   await page.getByTestId("confirm-pdf").click();
   await expect(page.getByRole("status")).toContainText("Confirmed imported fields");
@@ -141,7 +141,7 @@ test("rejects a non-consecutive imported month without changing history", async 
     name: "out-of-order.pdf", mimeType: "application/pdf",
     buffer: syntheticPdf("CreditTrail Synthetic Net Metering Statement | Billing Period: June 2026 | Energy Imported: 1 kWh | Energy Exported: 2 kWh | Closing Energy Credit: 1 kWh | Credit Unit: kWh"),
   });
-  await page.getByTestId("pdf-opening").fill("0");
+  await page.getByTestId("pdf-opening").fill("20");
   await page.getByTestId("pdf-unit").selectOption("kWh");
   await page.getByTestId("confirm-pdf").click();
   await expect(page.getByRole("status")).toContainText("not consecutive");

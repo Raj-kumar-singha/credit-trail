@@ -14,7 +14,7 @@ export function parseWorkspace(raw: string): Workspace | null {
     if (value.pdfEvidence !== undefined) {
       if (!Array.isArray(value.pdfEvidence) || value.pdfEvidence.length > 144) return null;
       for (const evidence of value.pdfEvidence) {
-        if (!evidence || typeof evidence !== "object" || !validEvidenceFields.has(String(evidence.field)) || typeof evidence.parserId !== "string" || evidence.parserId.length > 100 || typeof evidence.sourcePage !== "number" || !Number.isInteger(evidence.sourcePage) || evidence.sourcePage < 0 || evidence.sourcePage > 24 || typeof evidence.sourceText !== "string" || evidence.sourceText.length > 1000 || !["unchanged", "corrected", "manually-entered"].includes(String(evidence.correctionStatus))) return null;
+        if (!evidence || typeof evidence !== "object" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(String(evidence.month)) || !validEvidenceFields.has(String(evidence.field)) || typeof evidence.parserId !== "string" || evidence.parserId.length > 100 || typeof evidence.sourcePage !== "number" || !Number.isInteger(evidence.sourcePage) || evidence.sourcePage < 0 || evidence.sourcePage > 24 || typeof evidence.sourceText !== "string" || evidence.sourceText.length > 1000 || !["unchanged", "corrected", "manually-entered"].includes(String(evidence.correctionStatus)) || (evidence.validity !== undefined && !["active", "invalidated"].includes(String(evidence.validity)))) return null;
         if (!(evidence.extractedValue === null || typeof evidence.extractedValue === "string" || typeof evidence.extractedValue === "number") || !(evidence.correctedValue === null || typeof evidence.correctedValue === "string" || typeof evidence.correctedValue === "number")) return null;
       }
     }

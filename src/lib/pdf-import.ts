@@ -29,6 +29,7 @@ export interface ParsedBill {
 }
 
 export interface ConfirmedPdfFieldEvidence {
+  month: string;
   field: "month" | "importedKwh" | "exportedKwh" | "openingCredit" | "closingCredit" | "creditUnit";
   parserId: string;
   sourcePage: number;
@@ -36,6 +37,7 @@ export interface ConfirmedPdfFieldEvidence {
   extractedValue: string | number | null;
   correctedValue: string | number | null;
   correctionStatus: "unchanged" | "corrected" | "manually-entered";
+  validity?: "active" | "invalidated";
 }
 
 export interface ExtractedPage {
