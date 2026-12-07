@@ -13,7 +13,7 @@ import {
 import { REGIONS, getRegion, getSuggestedDiscoms, getPolicy, getSource } from "@/lib/registry";
 import { WORKSPACE_KEY, parseWorkspace, type Workspace } from "@/lib/workspace";
 import { makeClarificationDraft } from "@/lib/clarification";
-import { extractPdfText, parseExtractedPages, type ExtractedField, type ParsedBill } from "@/lib/pdf-import";
+import { extractPdfText, parseExtractedPages, type ConfirmedPdfFieldEvidence, type ExtractedField, type ParsedBill } from "@/lib/pdf-import";
 
 const count = (n: number) => new Intl.NumberFormat("en-IN", { maximumFractionDigits: 3 }).format(n);
 const formatMonth = (month: string) => {
@@ -38,6 +38,11 @@ export default function Home() {
   const pdfUploadRef = useRef<HTMLInputElement>(null);
   const [pdfDraft, setPdfDraft] = useState<ParsedBill | null>(null);
   const [pdfValues, setPdfValues] = useState({ month: "", importedKwh: "", exportedKwh: "", openingCredit: "", closingCredit: "" });
+  const [pdfMode, setPdfMode] = useState<AuditInput["mode"] | "">("");
+  const [pdfUnit, setPdfUnit] = useState<"kWh" | "INR" | "">("");
+  const [pdfEvidence, setPdfEvidence] = useState<ConfirmedPdfFieldEvidence[]>([]);
+  const [pdfReplacePending, setPdfReplacePending] = useState(false);
+  const [tariffsConfirmed, setTariffsConfirmed] = useState(false);
   const [pdfNotice, setPdfNotice] = useState("");
   const profile = getPolicy(regionId);
   const region = getRegion(regionId);
@@ -49,7 +54,7 @@ export default function Home() {
     const raw = window.localStorage.getItem(WORKSPACE_KEY);
     if (raw) {
       const parsed = parseWorkspace(raw);
-      if (parsed) { setRegionId(parsed.regionId); setProvider(parsed.provider); setAudit(parsed.audit); }
+      if (parsed) { setRegionId(parsed.regionId); setProvider(parsed.provider); setAudit(parsed.audit); setPdfEvidence(parsed.pdfEvidence ?? []); }
     }
     hydrated.current = true;
   }, []);
@@ -68,12 +73,12 @@ export default function Home() {
     if (file.size > 500_000) { setNotice("JSON must be smaller than 500 KB.");return; }
     const parsed = parseWorkspace(await file.text());
     if (!parsed) { setNotice("Unable to import: invalid CreditTrail v2 workspace JSON."); return; }
-    setAudit(parsed.audit); setRegionId(parsed.regionId); setProvider(parsed.provider);
+    setAudit(parsed.audit); setRegionId(parsed.regionId); setProvider(parsed.provider); setPdfEvidence(parsed.pdfEvidence ?? []);
     setNotice("Imported your locally selected workspace. Verify every figure before relying on it.");
   };
   const clearLocal = () => {
     window.localStorage.removeItem(WORKSPACE_KEY);
-    setRegionId("west-bengal");setProvider("WBSEDCL");setAudit(SAMPLE_NET_METERING);
+    setRegionId("west-bengal");setProvider("WBSEDCL");setAudit(SAMPLE_NET_METERING);setPdfEvidence([]);
     setNotice("Cleared the old local workspace and loaded fictional sample data.");
   };
   const mismatches = result.rows.filter(r => r.status === "difference").length;
@@ -92,7 +97,7 @@ export default function Home() {
       createdAt: new Date().toISOString(),
       disclaimer: "Illustrative partial calculation. No official DISCOM certification, overbilling conclusion, refund entitlement, or legal opinion.",
       region: {regionId, name:region?.name,provider,coverage:profile.status,policyProfile:profile.id},
-      input: audit, result,
+      input: audit, result, pdfEvidence: pdfEvidence.length ? pdfEvidence : undefined,
     };
     const file = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(file);
@@ -106,16 +111,17 @@ export default function Home() {
     const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="credittrail-neutral-questions.txt";a.click();URL.revokeObjectURL(url);
   };
   const exportWorkspace = () => {
-    const payload: Workspace = {version:2,regionId,provider,audit};
+    const payload: Workspace = {version:2,regionId,provider,audit,pdfEvidence: pdfEvidence.length ? pdfEvidence : undefined};
     const blob = new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
     const url = URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="credittrail-workspace.json";a.click();URL.revokeObjectURL(url);
   };
   const beginPdfImport = async (file: File | undefined) => {
     if (!file) return;
-    setPdfDraft(null); setPdfNotice("Reading selectable PDF text locally…");
+    setPdfDraft(null); setPdfReplacePending(false); setPdfNotice("Reading selectable PDF text locally…");
     try {
       const parsed = parseExtractedPages(await extractPdfText(file));
       setPdfDraft(parsed);
+      setPdfMode(parsed.mode ?? ""); setPdfUnit(parsed.creditUnit?.value ?? "");
       setPdfValues({ month: parsed.month?.value ?? "", importedKwh: String(parsed.importedKwh?.value ?? ""), exportedKwh: String(parsed.exportedKwh?.value ?? ""), openingCredit: String(parsed.openingCredit?.value ?? ""), closingCredit: String(parsed.closingCredit?.value ?? "") });
       setPdfNotice(parsed.adapterId === "none" ? "No supported bill layout was recognized." : "Review every extracted value, then confirm it before reconciliation.");
     } catch (error) {
@@ -125,13 +131,32 @@ export default function Home() {
   };
   const confirmPdfImport = () => {
     if (!pdfDraft || pdfDraft.adapterId === "none" || pdfDraft.adapterId === "error") return;
+    const selectedMode = pdfMode || pdfDraft.mode;
+    const selectedUnit = pdfUnit || pdfDraft.creditUnit?.value;
+    if (!selectedMode || !selectedUnit || (selectedMode === "net-metering" && selectedUnit !== "kWh") || (selectedMode === "net-billing" && selectedUnit !== "INR")) { setPdfNotice("Select and confirm a compatible metering mode and credit unit before continuing. Net metering uses kWh; net billing uses INR."); return; }
+    if (selectedMode === "net-billing" && (!Number.isFinite(audit.retailRate ?? NaN) || !Number.isFinite(audit.feedInRate ?? NaN) || (audit.retailRate ?? 0) <= 0 || (audit.feedInRate ?? 0) <= 0 || !tariffsConfirmed)) { setPdfNotice("Net billing requires independently confirmed positive retail and feed-in rates. Enter and confirm both rates before importing."); return; }
     const imported = Number(pdfValues.importedKwh), exported = Number(pdfValues.exportedKwh);
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(pdfValues.month) || !Number.isFinite(imported) || !Number.isFinite(exported) || imported < 0 || exported < 0) { setPdfNotice("Confirm a valid month plus non-negative imported and exported kWh before continuing."); return; }
     const closing = pdfValues.closingCredit === "" ? null : Number(pdfValues.closingCredit);
     const opening = Number(pdfValues.openingCredit);
     if (pdfValues.openingCredit === "" || (closing !== null && (!Number.isFinite(closing) || closing < 0)) || !Number.isFinite(opening) || opening < 0) { setPdfNotice("Confirm a non-negative opening credit; leave closing credit blank only when it is absent from the bill."); return; }
-    const mode = pdfDraft.mode ?? audit.mode;
-    setAudit(before => ({ ...before, mode, initialCredit: opening, periods: [{ month: pdfValues.month, importedKwh: imported, exportedKwh: exported, reportedClosingCredit: closing }] }));
+    const importedPeriod = { month: pdfValues.month, importedKwh: imported, exportedKwh: exported, reportedClosingCredit: closing };
+    const duplicate = audit.periods.some(period => period.month === importedPeriod.month);
+    if (duplicate && !pdfReplacePending) { setPdfReplacePending(true); setPdfNotice("This month already exists. Confirm again to replace that month, or correct the month to preserve existing history."); return; }
+    const nextPeriods = duplicate ? audit.periods.map(period => period.month === importedPeriod.month ? importedPeriod : period) : [...audit.periods, importedPeriod].sort((a, b) => a.month.localeCompare(b.month));
+    if (nextPeriods.length > 24) { setPdfNotice("The workspace supports at most 24 monthly periods."); return; }
+    for (let index = 1; index < nextPeriods.length; index += 1) {
+      const [previousYear, previousMonth] = nextPeriods[index - 1].month.split("-").map(Number);
+      const [year, month] = nextPeriods[index].month.split("-").map(Number);
+      if (year * 12 + month !== previousYear * 12 + previousMonth + 1) { setPdfNotice("Imported month is not consecutive with the existing history. Correct the month or use a separate workspace."); return; }
+    }
+    const mode = selectedMode;
+    const evidenceFields: Array<[ConfirmedPdfFieldEvidence["field"], ExtractedField<string | number> | undefined, string | number | null]> = [
+      ["month", pdfDraft.month, pdfValues.month], ["importedKwh", pdfDraft.importedKwh, imported], ["exportedKwh", pdfDraft.exportedKwh, exported], ["openingCredit", pdfDraft.openingCredit, opening], ["closingCredit", pdfDraft.closingCredit, closing], ["creditUnit", pdfDraft.creditUnit, selectedUnit],
+    ];
+    setPdfEvidence(evidenceFields.map(([fieldName, candidate, correctedValue]) => ({ field: fieldName, parserId: candidate?.parserId ?? pdfDraft.adapterId, sourcePage: candidate?.source.page ?? 0, sourceText: candidate?.source.text ?? "Manual entry; no source value was found", extractedValue: candidate?.value ?? null, correctedValue, correctionStatus: candidate ? candidate.value === correctedValue ? "unchanged" : "corrected" : "manually-entered" })));
+    setAudit(before => ({ ...before, mode, initialCredit: opening, periods: nextPeriods }));
+    setPdfReplacePending(false);
     setPdfNotice("Confirmed imported fields and loaded one period into the reconciliation workspace. Review the result and any required rates.");
   };
   const evidenceLabel = (candidate: ExtractedField<string | number> | undefined) => candidate ? `Page ${candidate.source.page}: “${candidate.source.text}” · ${candidate.confidence} confidence` : "Not found — enter manually if known";
@@ -181,16 +206,17 @@ export default function Home() {
               <div className="panel-separator"/>
               <div className="panel-title"><div><span className="number">1</span><h3>Choose the billing method</h3></div><button className="textbtn" type="button" onClick={() => setAudit({...SAMPLE_NET_METERING,settlementProfile:isRegionalDemo?"wb-2025-monthly-demo":"unverified-arithmetic"})}><RotateCcw size={14}/> Reset demo</button></div>
               <div className="mode-grid">
-                <button className={`mode ${audit.mode === "net-metering" ? "selected" : ""}`} onClick={() => setAudit({...SAMPLE_NET_METERING,settlementProfile:isRegionalDemo?"wb-2025-monthly-demo":"unverified-arithmetic"})} type="button" aria-pressed={audit.mode === "net-metering"}><span className="mode-top"><Zap size={19}/> {audit.mode === "net-metering" && <CheckCircle2 size={17} className="selected-check"/>}</span><strong>Net metering</strong><small>Track carried units (kWh)</small></button>
-                <button className={`mode ${audit.mode === "net-billing" ? "selected" : ""}`} onClick={() => setAudit({...SAMPLE_NET_BILLING,settlementProfile:isRegionalDemo?"wb-2025-monthly-demo":"unverified-arithmetic"})} type="button" aria-pressed={audit.mode === "net-billing"}><span className="mode-top"><TrendingUp size={19}/>{audit.mode === "net-billing" && <CheckCircle2 size={17} className="selected-check"/>}</span><strong>Net billing</strong><small>Track monetary credits (₹)</small></button>
+                <button className={`mode ${audit.mode === "net-metering" ? "selected" : ""}`} onClick={() => { setTariffsConfirmed(false); setAudit(before => ({...before, mode:"net-metering", retailRate:undefined, feedInRate:undefined, settlementProfile:isRegionalDemo?"wb-2025-monthly-demo":"unverified-arithmetic"})); }} type="button" aria-pressed={audit.mode === "net-metering"}><span className="mode-top"><Zap size={19}/> {audit.mode === "net-metering" && <CheckCircle2 size={17} className="selected-check"/>}</span><strong>Net metering</strong><small>Track carried units (kWh)</small></button>
+                <button className={`mode ${audit.mode === "net-billing" ? "selected" : ""}`} onClick={() => { setTariffsConfirmed(false); setAudit(before => ({...before, mode:"net-billing", retailRate:undefined, feedInRate:undefined, settlementProfile:isRegionalDemo?"wb-2025-monthly-demo":"unverified-arithmetic"})); }} type="button" aria-pressed={audit.mode === "net-billing"}><span className="mode-top"><TrendingUp size={19}/>{audit.mode === "net-billing" && <CheckCircle2 size={17} className="selected-check"/>}</span><strong>Net billing</strong><small>Track monetary credits (₹)</small></button>
               </div>
               <div className="settings-grid">
                 <label className="input-block"><span>Opening credit ({unit})</span><input type="number" min="0" step="any" value={Number.isFinite(audit.initialCredit) ? audit.initialCredit : ""} onChange={e => setAudit(a => ({...a, initialCredit: e.target.value === "" ? NaN : Number(e.target.value)}))}/></label>
                 {audit.mode === "net-billing" && <>
-                  <label className="input-block"><span>Retail tariff (₹/kWh)</span><input type="number" min="0.01" step="any" value={audit.retailRate ?? ""} onChange={e => setAudit(a => ({...a, retailRate: e.target.value === "" ? NaN : Number(e.target.value)}))}/></label>
-                  <label className="input-block"><span>Feed-in tariff (₹/kWh)</span><input type="number" min="0.01" step="any" value={audit.feedInRate ?? ""} onChange={e => setAudit(a => ({...a, feedInRate: e.target.value === "" ? NaN : Number(e.target.value)}))}/></label>
+                  <label className="input-block"><span>Retail tariff (₹/kWh)</span><input type="number" min="0.01" step="any" value={audit.retailRate ?? ""} onChange={e => { setTariffsConfirmed(false); setAudit(a => ({...a, retailRate: e.target.value === "" ? NaN : Number(e.target.value)})); }}/></label>
+                  <label className="input-block"><span>Feed-in tariff (₹/kWh)</span><input type="number" min="0.01" step="any" value={audit.feedInRate ?? ""} onChange={e => { setTariffsConfirmed(false); setAudit(a => ({...a, feedInRate: e.target.value === "" ? NaN : Number(e.target.value)})); }}/></label>
                 </>}
               </div>
+              {audit.mode === "net-billing" && <label className="checkbox-line"><input data-testid="confirm-tariffs" type="checkbox" checked={tariffsConfirmed} onChange={e=>setTariffsConfirmed(e.target.checked)}/><span>I independently confirmed both rates from my bill or agreement; they are not verified by CreditTrail.</span></label>}
               <label className="checkbox-line"><input type="checkbox" checked={audit.timeOfDay} onChange={e => setAudit(a => ({...a,timeOfDay:e.target.checked}))}/><span>My agreement uses Time-of-Day / multi-block energy tariffs</span></label>
               <div className="panel-separator"/>
               <div className="panel-title"><div><span className="number">2</span><h3>Enter monthly billing figures</h3></div><span className="field-help">{audit.periods.length} of 24 months</span></div>
@@ -219,10 +245,11 @@ export default function Home() {
                   {pdfDraft.warnings.map(warning=><p className="pdf-warning" key={warning}><AlertTriangle size={14}/>{warning}</p>)}
                   {pdfDraft.adapterId !== "none" && pdfDraft.adapterId !== "error" && <>
                     <p className="pdf-guidance">Extracted values are review guidance, not proof of correctness. Confirm or correct every field below.</p>
+                    <div className="pdf-fields"><label className="input-block"><span>Confirmed metering mode</span><select data-testid="pdf-mode" value={pdfMode} onChange={e=>setPdfMode(e.target.value as AuditInput["mode"] | "")}><option value="">Select mode</option><option value="net-metering">Net metering</option><option value="net-billing">Net billing</option></select></label><label className="input-block"><span>Confirmed credit unit</span><select data-testid="pdf-unit" value={pdfUnit} onChange={e=>setPdfUnit(e.target.value as "kWh" | "INR" | "")}><option value="">Select unit</option><option value="kWh">kWh</option><option value="INR">INR</option></select></label></div>
                     <label className="input-block"><span>Billing month</span><input data-testid="pdf-month" value={pdfValues.month} onChange={e=>setPdfValues(v=>({...v,month:e.target.value}))}/><small>{evidenceLabel(pdfDraft.month)}</small></label>
                     <div className="pdf-fields"><label className="input-block"><span>Imported kWh</span><input data-testid="pdf-imported" type="number" min="0" value={pdfValues.importedKwh} onChange={e=>setPdfValues(v=>({...v,importedKwh:e.target.value}))}/><small>{evidenceLabel(pdfDraft.importedKwh)}</small></label><label className="input-block"><span>Exported kWh</span><input data-testid="pdf-exported" type="number" min="0" value={pdfValues.exportedKwh} onChange={e=>setPdfValues(v=>({...v,exportedKwh:e.target.value}))}/><small>{evidenceLabel(pdfDraft.exportedKwh)}</small></label></div>
                     <div className="pdf-fields"><label className="input-block"><span>Opening credit ({pdfDraft.creditUnit?.value ?? "unit to confirm"})</span><input data-testid="pdf-opening" type="number" min="0" value={pdfValues.openingCredit} onChange={e=>setPdfValues(v=>({...v,openingCredit:e.target.value}))}/><small>{evidenceLabel(pdfDraft.openingCredit)}</small></label><label className="input-block"><span>Closing credit ({pdfDraft.creditUnit?.value ?? "unit to confirm"})</span><input data-testid="pdf-closing" type="number" min="0" value={pdfValues.closingCredit} onChange={e=>setPdfValues(v=>({...v,closingCredit:e.target.value}))}/><small>{evidenceLabel(pdfDraft.closingCredit)}</small></label></div>
-                    <button className="downloadbutton" data-testid="confirm-pdf" type="button" onClick={confirmPdfImport}>Confirm reviewed fields and reconcile</button>
+                    <button className="downloadbutton" data-testid="confirm-pdf" type="button" onClick={confirmPdfImport}>{pdfReplacePending ? "Confirm replacement and reconcile" : "Confirm reviewed fields and reconcile"}</button>
                   </>}
                 </div>}
               </section>
