@@ -29,6 +29,8 @@ npx playwright test
 
 The browser tests use fictional data only. They cover initial render, month inspection, adjustment recalculation, kWh versus INR units, unverified-region warnings, JSON import/export, and a 360px mobile viewport. They do not certify tariffs, prove overbilling, parse PDFs, or validate real utility bills. CI installs Chromium and its system dependencies before running the same suite.
 
+Milestone 2 adds a browser-local Smart Bill Import panel for three synthetic selectable-text PDF layouts. It shows page/text evidence and review guidance, requires confirmation or correction before reconciliation, and rejects OCR/scanned, encrypted, unsupported, or oversized inputs. PDF text and files are not sent to a server. Real DISCOM layouts and tariff verification remain unsupported.
+
 Run `npm run build` before deploying. On this creation environment **npm registry was not accessible**, so dependency installation and a browser-integrated Next.js production build were **not verified here**. Calculation unit tests and JSON integrity checks were run separately.
 
 ## How India-wide coverage actually works
@@ -80,7 +82,7 @@ credittrail-audit/
 Direct overlap exists with INDEM, KikoBits, BillTrends and utility tools. The **research hypothesis**, not a proven unique patentable feature, is an extremely transparent, privacy-first, policy-provenance-driven multi-month solar credit continuity workspace, without mandatory signup. Read `docs/research/COMPETITOR_AND_MARKET_ANALYSIS.md` before making originality claims.
 
 ## What remains to build
-Real bill/PDF extraction; true DISCOM/state-by-state verified tariff profiles; end-of-year settlement models across regions; automated official policy refresh/review, full audit trail explanation UI and user-tested reports; actual mobile browser/E2E verification and live deployment. Do not claim these features work yet.
+PDF import beyond the three synthetic text layouts; OCR; true DISCOM/state-by-state verified tariff profiles; end-of-year settlement models across regions; automated official policy refresh/review, full audit trail explanation UI and user-tested reports; live deployment. Do not claim these features work yet.
 
 ## Official resources
 - Challenge: https://www.geeksforgeeks.org/build-with-codex-access-code#challenge
