@@ -86,6 +86,19 @@ test("remains usable at a 360px mobile viewport", async ({ page }) => {
   await expect(page.locator("body")).toHaveCSS("overflow-x", "visible");
 });
 
+test("downloads a month-by-month evidence report with limitations", async ({ page }) => {
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download evidence report" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("credittrail-evidence-report.txt");
+  const path = await file.path();
+  const text = await readFile(path!, "utf8");
+  expect(text).toContain("MONTH-BY-MONTH CALCULATION");
+  expect(text).toContain("Regulatory coverage");
+  expect(text).toContain("not a utility-certified audit");
+  expect(text).toContain("2026-01");
+});
+
 test("uploads a synthetic PDF, allows correction, and reconciles only after confirmation", async ({ page }) => {
   await page.locator('[data-testid="pdf-upload"]').setInputFiles({
     name: "synthetic-net-metering.pdf", mimeType: "application/pdf",
