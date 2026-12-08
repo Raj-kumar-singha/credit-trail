@@ -1,9 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Keep Playwright's self-contained production server isolated from a local
-  // `next dev` process that may already own the default .next lockfile.
-  distDir: process.env.PLAYWRIGHT_TEST === "1" ? ".next-playwright" : ".next-build",
+  // Use an isolated build directory for Playwright tests.
+  // Normal builds use .next for Vercel compatibility.
+  distDir:
+    process.env.PLAYWRIGHT_TEST === "1"
+      ? ".next-playwright"
+      : ".next",
 };
 
 export default nextConfig;
