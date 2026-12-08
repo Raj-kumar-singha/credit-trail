@@ -46,6 +46,7 @@ export default function Home() {
   const [pdfReplacePending, setPdfReplacePending] = useState(false);
   const [tariffsConfirmed, setTariffsConfirmed] = useState(false);
   const [pdfNotice, setPdfNotice] = useState("");
+  const [continuityWarning, setContinuityWarning] = useState("");
   const [modeSwitchPending, setModeSwitchPending] = useState<AuditInput["mode"] | null>(null);
   const [redactSourceText, setRedactSourceText] = useState(false);
   const profile = getPolicy(regionId);
@@ -183,7 +184,7 @@ export default function Home() {
     const importedPeriod = { month: pdfValues.month, importedKwh: imported, exportedKwh: exported, reportedOpeningCredit: opening, reportedClosingCredit: closing };
     if (!audit.periods.some(period => period.month === importedPeriod.month) && audit.periods.length > 0) {
       const previous = result.rows.filter(row => row.month < importedPeriod.month).sort((a, b) => a.month.localeCompare(b.month)).at(-1);
-      if (previous && Math.abs(opening - previous.closingCredit) > 0.001) { setPdfNotice(`Warning: bill-reported opening credit ${opening} differs from preceding calculated carry ${previous.closingCredit}. Confirm to preserve both values and investigate continuity.`); }
+      if (previous && Math.abs(opening - previous.closingCredit) > 0.001) { setContinuityWarning(`Unresolved continuity discrepancy: bill-reported opening credit ${opening} differs from preceding calculated carry ${previous.closingCredit}. Both values are preserved; investigate the source bill and billing continuity.`); }
     }
     const duplicate = audit.periods.some(period => period.month === importedPeriod.month);
     if (duplicate && !pdfReplacePending) { setPdfReplacePending(true); setPdfNotice("This month already exists. Confirm again to replace that month, or correct the month to preserve existing history."); return; }
@@ -202,7 +203,7 @@ export default function Home() {
     setPdfEvidence(before => [...before.filter(item => item.month !== importedPeriod.month), ...importedEvidence]);
     setAudit(before => ({ ...before, mode, periods: nextPeriods }));
     setPdfReplacePending(false);
-    setPdfNotice("Confirmed imported fields and loaded one period. Bill-reported opening and calculated carry are preserved separately; review any continuity warning.");
+    setPdfNotice("Confirmed imported fields and loaded one period. Bill-reported opening and calculated carry are preserved separately.");
   };
   const evidenceLabel = (candidate: ExtractedField<string | number> | undefined) => candidate ? `Page ${candidate.source.page}: “${candidate.source.text}” · ${candidate.confidence} confidence` : "Not found — enter manually if known";
   const downloadGuide = result.rows.length ? `${result.rows.length} periods calculated` : "No supported calculations";
@@ -284,7 +285,7 @@ export default function Home() {
                 <p className="hint">Synthetic layouts only in this milestone. Your PDF is read in this browser and is not uploaded. Scanned, encrypted and unsupported layouts are rejected safely.</p>
                 <input ref={pdfUploadRef} data-testid="pdf-upload" type="file" accept="application/pdf,.pdf" hidden onChange={e=>{void beginPdfImport(e.target.files?.[0]);e.target.value=""}}/>
                 <button className="addbtn" type="button" onClick={()=>pdfUploadRef.current?.click()}>Choose PDF to review</button>
-                {pdfNotice&&<p className="local-notice" role="status">{pdfNotice}</p>}
+                {pdfNotice&&<p className="local-notice" role="status">{pdfNotice}</p>}{continuityWarning&&<p className="pdf-warning" data-testid="continuity-warning" role="alert">{continuityWarning}</p>}
                 {pdfDraft&&<div className="pdf-review" data-testid="pdf-review">
                   <strong>{pdfDraft.layoutLabel}</strong>
                   {pdfDraft.warnings.map(warning=><p className="pdf-warning" key={warning}><AlertTriangle size={14}/>{warning}</p>)}
