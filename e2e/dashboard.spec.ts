@@ -120,9 +120,10 @@ test("rejects mode changes and inconsistent carry-forward without changing histo
   await page.locator('[data-testid="pdf-upload"]').setInputFiles({ name: "billing.pdf", mimeType: "application/pdf", buffer: syntheticPdf("CreditTrail Synthetic Net Billing Statement | Bill Month: May 2026 | Grid Import Energy: 2 kWh | Solar Export Energy: 4 kWh | Opening Monetary Credit: 10 INR | Closing Monetary Credit: 20 INR | Credit Unit: INR") });
   await page.getByTestId("pdf-unit").selectOption("INR"); await page.getByTestId("confirm-pdf").click();
   await expect(page.getByRole("status")).toContainText("different metering mode"); await expect(page.locator("#month-4")).toHaveCount(0);
-  await page.locator('[data-testid="pdf-upload"]').setInputFiles({ name: "bad-carry.pdf", mimeType: "application/pdf", buffer: syntheticPdf("CreditTrail Synthetic Net Metering Statement | Billing Period: June 2026 | Energy Imported: 2 kWh | Energy Exported: 4 kWh | Opening Energy Credit: 999 kWh | Closing Energy Credit: 2 kWh | Credit Unit: kWh") });
+  await page.locator('[data-testid="pdf-upload"]').setInputFiles({ name: "bad-carry.pdf", mimeType: "application/pdf", buffer: syntheticPdf("CreditTrail Synthetic Net Metering Statement | Billing Period: May 2026 | Energy Imported: 2 kWh | Energy Exported: 4 kWh | Opening Energy Credit: 999 kWh | Closing Energy Credit: 2 kWh | Credit Unit: kWh") });
   await page.getByTestId("pdf-opening").fill("999"); await page.getByTestId("pdf-unit").selectOption("kWh"); await page.getByTestId("confirm-pdf").click();
-  await expect(page.getByRole("status")).toContainText("does not match the preceding");
+  await expect(page.getByTestId("continuity-warning")).toContainText("differs from preceding calculated carry");
+  await expect(page.locator("#month-4")).toHaveValue("2026-05");
 });
 
 test("invalidates source evidence after a related manual edit", async ({ page }) => {

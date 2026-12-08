@@ -15,7 +15,7 @@ export default defineConfig({
       : "npm run build && npm run start -- -p 3104",
     url: baseURL,
     env: { PLAYWRIGHT_TEST: "1" },
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     timeout: 120_000,
   },
   projects: [
