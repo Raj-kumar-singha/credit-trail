@@ -12,7 +12,7 @@ npm run test
 npm run typecheck
 npm run dev
 ```
-Open http://localhost:3000. Try the fictional values; select any Indian state/UT, select or type your DISCOM, switch modes, edit multiple months, and export/reimport workspace JSON. **Do not enter identifiers or secrets.** The app is not yet formally verified across the full India regulatory market.
+Open http://localhost:3104 when using the Playwright production workflow, or use the port shown by `npm run dev`. Try the fictional values; select any Indian state/UT, select or type your DISCOM, switch modes with the explicit safe-reset confirmation, edit multiple months, and export/reimport workspace JSON or PDF evidence reports. **Do not enter identifiers or secrets.** The app is not yet formally verified across the full India regulatory market.
 
 ## Testing
 
@@ -82,7 +82,7 @@ credittrail-audit/
 Direct overlap exists with INDEM, KikoBits, BillTrends and utility tools. The **research hypothesis**, not a proven unique patentable feature, is an extremely transparent, privacy-first, policy-provenance-driven multi-month solar credit continuity workspace, without mandatory signup. Read `docs/research/COMPETITOR_AND_MARKET_ANALYSIS.md` before making originality claims.
 
 ## What remains to build
-OCR; real DISCOM layout coverage beyond the three synthetic text layouts; true DISCOM/state-by-state verified tariff profiles; end-of-year settlement models across regions; automated official policy refresh/review, full audit trail explanation UI and user-tested reports; live deployment. Do not claim these features work yet.
+OCR; real DISCOM layout coverage beyond the three synthetic text layouts; true DISCOM/state-by-state verified tariff profiles; end-of-year settlement models across regions; automated official policy refresh/review; encrypted storage; and live deployment. Reports are illustrative evidence exports, not certified audits or legal conclusions.
 
 ## Official resources
 - Challenge: https://www.geeksforgeeks.org/build-with-codex-access-code#challenge

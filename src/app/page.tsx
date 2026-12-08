@@ -14,6 +14,7 @@ import { REGIONS, getRegion, getSuggestedDiscoms, getPolicy, getSource } from "@
 import { WORKSPACE_KEY, parseWorkspace, type Workspace } from "@/lib/workspace";
 import { makeClarificationDraft } from "@/lib/clarification";
 import { extractPdfText, parseExtractedPages, type ConfirmedPdfFieldEvidence, type ExtractedField, type ParsedBill } from "@/lib/pdf-import";
+import { makeTextPdf } from "@/lib/report-pdf";
 
 const count = (n: number) => new Intl.NumberFormat("en-IN", { maximumFractionDigits: 3 }).format(n);
 const formatMonth = (month: string) => {
@@ -34,6 +35,7 @@ export default function Home() {
   const [selectedMonth, setSelectedMonth] = useState(0);
   const [notice, setNotice] = useState("");
   const hydrated = useRef(false);
+  const [hydrationComplete, setHydrationComplete] = useState(false);
   const uploadRef = useRef<HTMLInputElement>(null);
   const pdfUploadRef = useRef<HTMLInputElement>(null);
   const [pdfDraft, setPdfDraft] = useState<ParsedBill | null>(null);
@@ -44,6 +46,8 @@ export default function Home() {
   const [pdfReplacePending, setPdfReplacePending] = useState(false);
   const [tariffsConfirmed, setTariffsConfirmed] = useState(false);
   const [pdfNotice, setPdfNotice] = useState("");
+  const [modeSwitchPending, setModeSwitchPending] = useState<AuditInput["mode"] | null>(null);
+  const [redactSourceText, setRedactSourceText] = useState(false);
   const profile = getPolicy(regionId);
   const region = getRegion(regionId);
   const suggestions = getSuggestedDiscoms(regionId);
@@ -56,13 +60,13 @@ export default function Home() {
       const parsed = parseWorkspace(raw);
       if (parsed) { setRegionId(parsed.regionId); setProvider(parsed.provider); setAudit(parsed.audit); setPdfEvidence(parsed.pdfEvidence ?? []); }
     }
-    hydrated.current = true;
+    hydrated.current = true; setHydrationComplete(true);
   }, []);
   useEffect(() => {
-    if (!hydrated.current) return;
-    try { window.localStorage.setItem(WORKSPACE_KEY,JSON.stringify({version:2,regionId,provider,audit} satisfies Workspace)); }
+    if (!hydrationComplete) return;
+    try { window.localStorage.setItem(WORKSPACE_KEY,JSON.stringify({version:2,regionId,provider,audit,pdfEvidence: pdfEvidence.length ? pdfEvidence : undefined} satisfies Workspace)); }
     catch { setNotice("Your browser did not allow local save. You can still export JSON."); }
-  }, [audit,regionId,provider]);
+  }, [audit,regionId,provider,pdfEvidence,hydrationComplete]);
   const pickRegion = (id: string) => {
     setRegionId(id);
     setProvider(getSuggestedDiscoms(id)[0] ?? "Other / not listed");
@@ -87,9 +91,18 @@ export default function Home() {
   const unit = audit.mode === "net-billing" ? "₹" : "kWh";
 
   const change = (index: number, field: keyof BillingPeriod, raw: string) => {
+    const month = audit.periods[index]?.month;
+    if (month) setPdfEvidence(before => before.map(e => e.month === month ? {...e, validity:"invalidated"} : e));
     setAudit(before => ({ ...before, periods: before.periods.map((r, i) => i !== index ? r : ({...r,
       [field]: field === "month" ? raw : field === "reportedClosingCredit" && raw === "" ? null : raw === "" ? NaN : Number(raw),
     }))}));
+  };
+  const requestModeSwitch = (nextMode: AuditInput["mode"]) => {
+    if (nextMode === audit.mode) return;
+    if (audit.periods.length > 0 && modeSwitchPending !== nextMode) { setModeSwitchPending(nextMode); setNotice("This workspace contains history in a different credit unit. Choose the mode again to confirm a safe reset, or keep the current mode."); return; }
+    setModeSwitchPending(null); setPdfEvidence(before => before.map(e => ({...e, validity:"invalidated"}))); setTariffsConfirmed(false);
+    setAudit(before => ({...before, mode:nextMode, retailRate:undefined, feedInRate:undefined, initialCredit:0, periods:[{month:before.periods[0]?.month ?? "2026-01", importedKwh:0, exportedKwh:0, reportedOpeningCredit:null, reportedClosingCredit:null}], settlementProfile:isRegionalDemo?"wb-2025-monthly-demo":"unverified-arithmetic"}));
+    setNotice("Safe reset complete. Previous periods were removed from this workspace; export the workspace first if you need to preserve them.");
   };
   const exportReport = () => {
     const payload = {
@@ -97,12 +110,38 @@ export default function Home() {
       createdAt: new Date().toISOString(),
       disclaimer: "Illustrative partial calculation. No official DISCOM certification, overbilling conclusion, refund entitlement, or legal opinion.",
       region: {regionId, name:region?.name,provider,coverage:profile.status,policyProfile:profile.id},
-      input: audit, result, pdfEvidence: pdfEvidence.length ? pdfEvidence : undefined,
+      input: audit, result, pdfEvidence: pdfEvidence.filter(e => e.validity !== "invalidated").map(e => redactSourceText ? {...e, sourceText:"[redacted]"} : e), invalidatedPdfEvidence: pdfEvidence.filter(e => e.validity === "invalidated"),
     };
     const file = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(file);
     const a = document.createElement("a"); a.href = url; a.download = "credittrail-audit-report.json"; a.click();
     URL.revokeObjectURL(url);
+  };
+  const exportEvidenceReport = () => {
+    const activeEvidence = pdfEvidence.filter(e => e.validity !== "invalidated");
+    const lines = [
+      "CreditTrail India — Provisional Energy Credit Evidence Report",
+      "",
+      "LIMITATION: Illustrative arithmetic only. This is not a utility-certified audit, tariff verification, overbilling finding, refund claim, or legal opinion.",
+      `Region: ${region?.name ?? regionId} | Provider: ${provider} | Metering mode: ${audit.mode} | Credit unit: ${unit}`,
+      `Regulatory coverage: ${profile.status}; local rules and tariffs require independent verification.`,
+      "",
+      "MONTH-BY-MONTH CALCULATION",
+      ...result.rows.map(row => `${row.month}: opening ${row.openingCredit} ${unit}; imported ${row.importedKwh} kWh; exported ${row.exportedKwh} kWh; adjustment ${row.adjustment} ${unit}; calculated closing ${row.closingCredit} ${unit}; reported ${row.reportedClosingCredit ?? "not reported"}; status ${row.status}; ${row.notes.join(" ")}`),
+      "",
+      "ASSUMPTIONS AND MISSING INFORMATION",
+      "Only explicitly entered or confirmed fields are included. Fixed charges, taxes, billing-cycle differences, settlement rules, tariff validity and unsupported regulatory details are not verified.",
+      "",
+      "SOURCE EVIDENCE AND USER CORRECTIONS",
+      ...(activeEvidence.length ? activeEvidence.map(e => `${e.month} ${e.field}: page ${e.sourcePage}; parser ${e.parserId}; ${e.correctionStatus}; value ${String(e.correctedValue)}; source text: ${redactSourceText ? "[redacted]" : e.sourceText}`) : ["No active PDF source evidence." ]),
+    ];
+    const blob = new Blob([lines.join("\n")], {type:"text/plain;charset=utf-8"});
+    const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = "credittrail-evidence-report.txt"; a.click(); URL.revokeObjectURL(url);
+  };
+  const exportPdfReport = () => {
+    const activeEvidence = pdfEvidence.filter(e => e.validity !== "invalidated");
+    const lines = ["CreditTrail India - Provisional Energy Credit Evidence Report", "NOT CERTIFIED / NOT A LEGAL OR REFUND CONCLUSION", `Region: ${region?.name ?? regionId} | Provider: ${provider}`, `Mode: ${audit.mode} | Unit: ${unit}`, `Regulatory coverage: ${profile.status}`, "", "PERIOD-BY-PERIOD CALCULATION", ...result.rows.map(row => `${row.month}: calculated opening ${row.openingCredit} ${unit}; bill opening ${row.reportedOpeningCredit ?? "not reported"}; imported ${row.importedKwh} kWh; exported ${row.exportedKwh} kWh; adjustment ${row.adjustment} ${unit}; calculated closing ${row.closingCredit} ${unit}; reported closing ${row.reportedClosingCredit ?? "not reported"}; ${row.status}; formula ${row.formula}`), "", "ASSUMPTIONS / MISSING INPUTS", "Simplified arithmetic only. Fixed charges, taxes, tariff validity, billing dates and local settlement rules require independent review.", "", "SOURCE EVIDENCE", ...(activeEvidence.length ? activeEvidence.map(e => `${e.month} ${e.field}: page ${e.sourcePage}; parser ${e.parserId}; ${e.correctionStatus}; value ${String(e.correctedValue)}; source ${redactSourceText ? "[redacted]" : e.sourceText}`) : ["No active PDF source evidence."] )];
+    const blob = new Blob([makeTextPdf(lines).buffer as ArrayBuffer], {type:"application/pdf"}); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = "credittrail-evidence-report.pdf"; a.click(); URL.revokeObjectURL(url);
   };
 
   const exportClarification = () => {
@@ -134,13 +173,18 @@ export default function Home() {
     const selectedMode = pdfMode || pdfDraft.mode;
     const selectedUnit = pdfUnit || pdfDraft.creditUnit?.value;
     if (!selectedMode || !selectedUnit || (selectedMode === "net-metering" && selectedUnit !== "kWh") || (selectedMode === "net-billing" && selectedUnit !== "INR")) { setPdfNotice("Select and confirm a compatible metering mode and credit unit before continuing. Net metering uses kWh; net billing uses INR."); return; }
+    if (audit.periods.length > 0 && selectedMode !== audit.mode) { setPdfNotice("This workspace already uses a different metering mode. Start a separate workspace; existing credits will not be reinterpreted."); return; }
     if (selectedMode === "net-billing" && (!Number.isFinite(audit.retailRate ?? NaN) || !Number.isFinite(audit.feedInRate ?? NaN) || (audit.retailRate ?? 0) <= 0 || (audit.feedInRate ?? 0) <= 0 || !tariffsConfirmed)) { setPdfNotice("Net billing requires independently confirmed positive retail and feed-in rates. Enter and confirm both rates before importing."); return; }
     const imported = Number(pdfValues.importedKwh), exported = Number(pdfValues.exportedKwh);
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(pdfValues.month) || !Number.isFinite(imported) || !Number.isFinite(exported) || imported < 0 || exported < 0) { setPdfNotice("Confirm a valid month plus non-negative imported and exported kWh before continuing."); return; }
     const closing = pdfValues.closingCredit === "" ? null : Number(pdfValues.closingCredit);
     const opening = Number(pdfValues.openingCredit);
     if (pdfValues.openingCredit === "" || (closing !== null && (!Number.isFinite(closing) || closing < 0)) || !Number.isFinite(opening) || opening < 0) { setPdfNotice("Confirm a non-negative opening credit; leave closing credit blank only when it is absent from the bill."); return; }
-    const importedPeriod = { month: pdfValues.month, importedKwh: imported, exportedKwh: exported, reportedClosingCredit: closing };
+    const importedPeriod = { month: pdfValues.month, importedKwh: imported, exportedKwh: exported, reportedOpeningCredit: opening, reportedClosingCredit: closing };
+    if (!audit.periods.some(period => period.month === importedPeriod.month) && audit.periods.length > 0) {
+      const previous = result.rows.filter(row => row.month < importedPeriod.month).sort((a, b) => a.month.localeCompare(b.month)).at(-1);
+      if (previous && Math.abs(opening - previous.closingCredit) > 0.001) { setPdfNotice(`Warning: bill-reported opening credit ${opening} differs from preceding calculated carry ${previous.closingCredit}. Confirm to preserve both values and investigate continuity.`); }
+    }
     const duplicate = audit.periods.some(period => period.month === importedPeriod.month);
     if (duplicate && !pdfReplacePending) { setPdfReplacePending(true); setPdfNotice("This month already exists. Confirm again to replace that month, or correct the month to preserve existing history."); return; }
     const nextPeriods = duplicate ? audit.periods.map(period => period.month === importedPeriod.month ? importedPeriod : period) : [...audit.periods, importedPeriod].sort((a, b) => a.month.localeCompare(b.month));
@@ -154,10 +198,11 @@ export default function Home() {
     const evidenceFields: Array<[ConfirmedPdfFieldEvidence["field"], ExtractedField<string | number> | undefined, string | number | null]> = [
       ["month", pdfDraft.month, pdfValues.month], ["importedKwh", pdfDraft.importedKwh, imported], ["exportedKwh", pdfDraft.exportedKwh, exported], ["openingCredit", pdfDraft.openingCredit, opening], ["closingCredit", pdfDraft.closingCredit, closing], ["creditUnit", pdfDraft.creditUnit, selectedUnit],
     ];
-    setPdfEvidence(evidenceFields.map(([fieldName, candidate, correctedValue]) => ({ field: fieldName, parserId: candidate?.parserId ?? pdfDraft.adapterId, sourcePage: candidate?.source.page ?? 0, sourceText: candidate?.source.text ?? "Manual entry; no source value was found", extractedValue: candidate?.value ?? null, correctedValue, correctionStatus: candidate ? candidate.value === correctedValue ? "unchanged" : "corrected" : "manually-entered" })));
-    setAudit(before => ({ ...before, mode, initialCredit: opening, periods: nextPeriods }));
+    const importedEvidence: ConfirmedPdfFieldEvidence[] = evidenceFields.map(([fieldName, candidate, correctedValue]) => ({ month: importedPeriod.month, field: fieldName, parserId: candidate?.parserId ?? pdfDraft.adapterId, sourcePage: candidate?.source.page ?? 0, sourceText: candidate?.source.text ?? "Manual entry; no source value was found", extractedValue: candidate?.value ?? null, correctedValue, correctionStatus: candidate ? (candidate.value === correctedValue ? "unchanged" : "corrected") : "manually-entered", validity:"active" }));
+    setPdfEvidence(before => [...before.filter(item => item.month !== importedPeriod.month), ...importedEvidence]);
+    setAudit(before => ({ ...before, mode, periods: nextPeriods }));
     setPdfReplacePending(false);
-    setPdfNotice("Confirmed imported fields and loaded one period into the reconciliation workspace. Review the result and any required rates.");
+    setPdfNotice("Confirmed imported fields and loaded one period. Bill-reported opening and calculated carry are preserved separately; review any continuity warning.");
   };
   const evidenceLabel = (candidate: ExtractedField<string | number> | undefined) => candidate ? `Page ${candidate.source.page}: “${candidate.source.text}” · ${candidate.confidence} confidence` : "Not found — enter manually if known";
   const downloadGuide = result.rows.length ? `${result.rows.length} periods calculated` : "No supported calculations";
@@ -206,11 +251,11 @@ export default function Home() {
               <div className="panel-separator"/>
               <div className="panel-title"><div><span className="number">1</span><h3>Choose the billing method</h3></div><button className="textbtn" type="button" onClick={() => setAudit({...SAMPLE_NET_METERING,settlementProfile:isRegionalDemo?"wb-2025-monthly-demo":"unverified-arithmetic"})}><RotateCcw size={14}/> Reset demo</button></div>
               <div className="mode-grid">
-                <button className={`mode ${audit.mode === "net-metering" ? "selected" : ""}`} onClick={() => { setTariffsConfirmed(false); setAudit(before => ({...before, mode:"net-metering", retailRate:undefined, feedInRate:undefined, settlementProfile:isRegionalDemo?"wb-2025-monthly-demo":"unverified-arithmetic"})); }} type="button" aria-pressed={audit.mode === "net-metering"}><span className="mode-top"><Zap size={19}/> {audit.mode === "net-metering" && <CheckCircle2 size={17} className="selected-check"/>}</span><strong>Net metering</strong><small>Track carried units (kWh)</small></button>
-                <button className={`mode ${audit.mode === "net-billing" ? "selected" : ""}`} onClick={() => { setTariffsConfirmed(false); setAudit(before => ({...before, mode:"net-billing", retailRate:undefined, feedInRate:undefined, settlementProfile:isRegionalDemo?"wb-2025-monthly-demo":"unverified-arithmetic"})); }} type="button" aria-pressed={audit.mode === "net-billing"}><span className="mode-top"><TrendingUp size={19}/>{audit.mode === "net-billing" && <CheckCircle2 size={17} className="selected-check"/>}</span><strong>Net billing</strong><small>Track monetary credits (₹)</small></button>
+                <button className={`mode ${audit.mode === "net-metering" ? "selected" : ""}`} onClick={() => requestModeSwitch("net-metering")} type="button" aria-pressed={audit.mode === "net-metering"}><span className="mode-top"><Zap size={19}/> {audit.mode === "net-metering" && <CheckCircle2 size={17} className="selected-check"/>}</span><strong>Net metering</strong><small>Track carried units (kWh)</small></button>
+                <button className={`mode ${audit.mode === "net-billing" ? "selected" : ""}`} onClick={() => requestModeSwitch("net-billing")} type="button" aria-pressed={audit.mode === "net-billing"}><span className="mode-top"><TrendingUp size={19}/>{audit.mode === "net-billing" && <CheckCircle2 size={17} className="selected-check"/>}</span><strong>Net billing</strong><small>Track monetary credits (₹)</small></button>
               </div>
               <div className="settings-grid">
-                <label className="input-block"><span>Opening credit ({unit})</span><input type="number" min="0" step="any" value={Number.isFinite(audit.initialCredit) ? audit.initialCredit : ""} onChange={e => setAudit(a => ({...a, initialCredit: e.target.value === "" ? NaN : Number(e.target.value)}))}/></label>
+                <label className="input-block"><span>Opening credit ({unit})</span><input type="number" min="0" step="any" value={Number.isFinite(audit.initialCredit) ? audit.initialCredit : ""} onChange={e => { setPdfEvidence(before => before.map(x => ({...x, validity:"invalidated"}))); setAudit(a => ({...a, initialCredit: e.target.value === "" ? NaN : Number(e.target.value)})); }}/></label>
                 {audit.mode === "net-billing" && <>
                   <label className="input-block"><span>Retail tariff (₹/kWh)</span><input type="number" min="0.01" step="any" value={audit.retailRate ?? ""} onChange={e => { setTariffsConfirmed(false); setAudit(a => ({...a, retailRate: e.target.value === "" ? NaN : Number(e.target.value)})); }}/></label>
                   <label className="input-block"><span>Feed-in tariff (₹/kWh)</span><input type="number" min="0.01" step="any" value={audit.feedInRate ?? ""} onChange={e => { setTariffsConfirmed(false); setAudit(a => ({...a, feedInRate: e.target.value === "" ? NaN : Number(e.target.value)})); }}/></label>
@@ -229,7 +274,7 @@ export default function Home() {
                   <label className="sr-only" htmlFor={`out-${i}`}>Exported kWh, {p.month}</label><input id={`out-${i}`} type="number" min="0" step="any" value={Number.isFinite(p.exportedKwh) ? p.exportedKwh : ""} onChange={e => change(i,"exportedKwh",e.target.value)}/>
                   <label className="sr-only" htmlFor={`adjustment-${i}`}>Adjustment, {p.month}</label><input id={`adjustment-${i}`} type="number" min="0" step="any" placeholder="0" value={Number.isFinite(p.adjustment ?? 0) ? p.adjustment ?? 0 : ""} onChange={e => change(i,"adjustment",e.target.value)}/>
                   <label className="sr-only" htmlFor={`reported-${i}`}>Reported closing credit, {p.month}</label><input id={`reported-${i}`} type="number" min="0" step="any" placeholder="Unknown" value={p.reportedClosingCredit ?? ""} onChange={e => change(i,"reportedClosingCredit",e.target.value)}/>
-                  <button className="iconbtn" type="button" aria-label={`Remove ${p.month}`} title="Remove month" disabled={audit.periods.length === 1} onClick={() => setAudit(a => ({...a, periods:a.periods.filter((_,idx)=>idx!==i)}))}><Trash2 size={16}/></button>
+                  <button className="iconbtn" type="button" aria-label={`Remove ${p.month}`} title="Remove month" disabled={audit.periods.length === 1} onClick={() => { setPdfEvidence(before => before.map(x => x.month === p.month ? {...x, validity:"invalidated"} : x)); setAudit(a => ({...a, periods:a.periods.filter((_,idx)=>idx!==i)})); }}><Trash2 size={16}/></button>
                 </div>)}
               </div>
               <div className="table-actions"><button className="addbtn" type="button" disabled={audit.periods.length >= 24} onClick={() => setAudit(a => ({...a,periods:[...a.periods,{month:nextMonth(a.periods[a.periods.length-1].month),importedKwh:0,exportedKwh:0,reportedClosingCredit:null}]}))}><Plus size={17}/> Add billing month</button><span>Changes update results automatically</span></div>
@@ -267,7 +312,7 @@ export default function Home() {
                 </div>)}</div>
                 {mismatches > 0 ? <div className="finding-alert"><div><AlertTriangle size={19}/><strong>{mismatches} figure{mismatches > 1 ? "s" : ""} need{mismatches === 1 ? "s" : ""} clarification</strong></div><p>The reported figure differs from this illustrative model. This is NOT proof of a billing error. Verify actual state/DISCOM rules and full bill details.</p></div> : <div className="success-alert"><CheckCircle2 size={19}/><p>No mismatches among reported values under this limited model. This does not verify the full bill.</p></div>}
                 <div className="audit-readiness"><span>Data completeness</span><strong>{result.rows.filter(r=>r.reportedClosingCredit!==null).length}/{result.rows.length} reported closing balances</strong><small>{downloadGuide} • figures do not verify tariff correctness</small></div>
-                <div className="result-footer"><button type="button" className="downloadbutton" onClick={exportReport}><Download size={17}/> Export JSON evidence</button><button type="button" className="printbtn" onClick={() => window.print()}><FileDown size={16}/> Print / Save PDF</button></div>
+                <label className="checkbox-line report-redaction"><input type="checkbox" checked={redactSourceText} onChange={e=>setRedactSourceText(e.target.checked)}/> Redact source text in every report export</label><div className="result-footer"><button type="button" className="downloadbutton" onClick={exportReport}><Download size={17}/> Export JSON evidence</button><button type="button" className="downloadbutton" onClick={exportEvidenceReport}><FileDown size={17}/> Download text report</button><button type="button" className="downloadbutton" onClick={exportPdfReport}><FileDown size={17}/> Download PDF report</button><button className="printbtn" type="button" onClick={() => window.print()}><FileDown size={16}/> Print / Save PDF</button></div>
               </>}
               <div className="clarification-box"><div><BookOpen size={18}/><strong>What should I ask my DISCOM?</strong></div><p>A neutral, editable request for the missing billing explanation. No accusation or claim of refund.</p><button type="button" onClick={exportClarification}>Download clarification questions <FileDown size={15}/></button></div>
               {source&&<a className="source-link" href={source.url} target="_blank" rel="noopener noreferrer"><BookOpen size={17}/><span>{source.title}<small>{source.scope}</small></span><ArrowUpRight size={16}/></a>}
