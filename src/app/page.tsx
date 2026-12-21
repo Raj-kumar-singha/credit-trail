@@ -27,6 +27,7 @@ const nextMonth = (str: string) => {
   if (!y || !m) return "2026-12";
   return `${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, "0")}`;
 };
+const redactEvidence = (evidence: ConfirmedPdfFieldEvidence[], redact: boolean) => evidence.map(e => redact ? {...e, sourceText:"[redacted]"} : {...e});
 
 export default function Home() {
   const [audit, setAudit] = useState<AuditInput>(SAMPLE_NET_METERING);
@@ -84,7 +85,13 @@ export default function Home() {
   const clearLocal = () => {
     window.localStorage.removeItem(WORKSPACE_KEY);
     setRegionId("west-bengal");setProvider("WBSEDCL");setAudit(SAMPLE_NET_METERING);setPdfEvidence([]);
+    setSelectedMonth(0); setPdfDraft(null); setPdfValues({month:"",importedKwh:"",exportedKwh:"",openingCredit:"",closingCredit:""}); setPdfMode(""); setPdfUnit(""); setPdfReplacePending(false); setTariffsConfirmed(false); setModeSwitchPending(null); setPdfNotice(""); setContinuityWarning("");
     setNotice("Cleared the old local workspace and loaded fictional sample data.");
+  };
+  const resetDemo = () => {
+    setAudit({...SAMPLE_NET_METERING, settlementProfile:isRegionalDemo ? "wb-2025-monthly-demo" : "unverified-arithmetic"});
+    setPdfEvidence([]); setSelectedMonth(0); setPdfDraft(null); setPdfValues({month:"",importedKwh:"",exportedKwh:"",openingCredit:"",closingCredit:""}); setPdfMode(""); setPdfUnit(""); setPdfReplacePending(false); setTariffsConfirmed(false); setModeSwitchPending(null); setPdfNotice(""); setContinuityWarning("");
+    setNotice("Demo reset. Imported evidence and review state were cleared.");
   };
   const mismatches = result.rows.filter(r => r.status === "difference").length;
   const matches = result.rows.filter(r => r.status === "matches").length;
@@ -111,7 +118,7 @@ export default function Home() {
       createdAt: new Date().toISOString(),
       disclaimer: "Illustrative partial calculation. No official DISCOM certification, overbilling conclusion, refund entitlement, or legal opinion.",
       region: {regionId, name:region?.name,provider,coverage:profile.status,policyProfile:profile.id},
-      input: audit, result, pdfEvidence: pdfEvidence.filter(e => e.validity !== "invalidated").map(e => redactSourceText ? {...e, sourceText:"[redacted]"} : e), invalidatedPdfEvidence: pdfEvidence.filter(e => e.validity === "invalidated"),
+      input: audit, result, pdfEvidence: redactEvidence(pdfEvidence.filter(e => e.validity !== "invalidated"), redactSourceText), invalidatedPdfEvidence: redactEvidence(pdfEvidence.filter(e => e.validity === "invalidated"), redactSourceText),
     };
     const file = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(file);
@@ -119,7 +126,7 @@ export default function Home() {
     URL.revokeObjectURL(url);
   };
   const exportEvidenceReport = () => {
-    const activeEvidence = pdfEvidence.filter(e => e.validity !== "invalidated");
+    const reportEvidence = redactEvidence(pdfEvidence.filter(e => e.validity !== "invalidated"), redactSourceText);
     const lines = [
       "CreditTrail India — Provisional Energy Credit Evidence Report",
       "",
@@ -134,14 +141,14 @@ export default function Home() {
       "Only explicitly entered or confirmed fields are included. Fixed charges, taxes, billing-cycle differences, settlement rules, tariff validity and unsupported regulatory details are not verified.",
       "",
       "SOURCE EVIDENCE AND USER CORRECTIONS",
-      ...(activeEvidence.length ? activeEvidence.map(e => `${e.month} ${e.field}: page ${e.sourcePage}; parser ${e.parserId}; ${e.correctionStatus}; value ${String(e.correctedValue)}; source text: ${redactSourceText ? "[redacted]" : e.sourceText}`) : ["No active PDF source evidence." ]),
+      ...(reportEvidence.length ? reportEvidence.map(e => `${e.month} ${e.field}: page ${e.sourcePage}; parser ${e.parserId}; ${e.correctionStatus}; ${e.validity ?? "active"}; value ${String(e.correctedValue)}; source text: ${e.sourceText}`) : ["No PDF source evidence." ]),
     ];
     const blob = new Blob([lines.join("\n")], {type:"text/plain;charset=utf-8"});
     const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = "credittrail-evidence-report.txt"; a.click(); URL.revokeObjectURL(url);
   };
   const exportPdfReport = () => {
-    const activeEvidence = pdfEvidence.filter(e => e.validity !== "invalidated");
-    const lines = ["CreditTrail India - Provisional Energy Credit Evidence Report", "NOT CERTIFIED / NOT A LEGAL OR REFUND CONCLUSION", `Region: ${region?.name ?? regionId} | Provider: ${provider}`, `Mode: ${audit.mode} | Unit: ${unit}`, `Regulatory coverage: ${profile.status}`, "", "PERIOD-BY-PERIOD CALCULATION", ...result.rows.map(row => `${row.month}: calculated opening ${row.openingCredit} ${unit}; bill opening ${row.reportedOpeningCredit ?? "not reported"}; imported ${row.importedKwh} kWh; exported ${row.exportedKwh} kWh; adjustment ${row.adjustment} ${unit}; calculated closing ${row.closingCredit} ${unit}; reported closing ${row.reportedClosingCredit ?? "not reported"}; ${row.status}; formula ${row.formula}`), "", "ASSUMPTIONS / MISSING INPUTS", "Simplified arithmetic only. Fixed charges, taxes, tariff validity, billing dates and local settlement rules require independent review.", "", "SOURCE EVIDENCE", ...(activeEvidence.length ? activeEvidence.map(e => `${e.month} ${e.field}: page ${e.sourcePage}; parser ${e.parserId}; ${e.correctionStatus}; value ${String(e.correctedValue)}; source ${redactSourceText ? "[redacted]" : e.sourceText}`) : ["No active PDF source evidence."] )];
+    const reportEvidence = redactEvidence(pdfEvidence.filter(e => e.validity !== "invalidated"), redactSourceText);
+    const lines = ["CreditTrail India - Provisional Energy Credit Evidence Report", "NOT CERTIFIED / NOT A LEGAL OR REFUND CONCLUSION", `Region: ${region?.name ?? regionId} | Provider: ${provider}`, `Mode: ${audit.mode} | Unit: ${unit}`, `Regulatory coverage: ${profile.status}`, "", "PERIOD-BY-PERIOD CALCULATION", ...result.rows.map(row => `${row.month}: calculated opening ${row.openingCredit} ${unit}; bill opening ${row.reportedOpeningCredit ?? "not reported"}; imported ${row.importedKwh} kWh; exported ${row.exportedKwh} kWh; adjustment ${row.adjustment} ${unit}; calculated closing ${row.closingCredit} ${unit}; reported closing ${row.reportedClosingCredit ?? "not reported"}; ${row.status}; formula ${row.formula}`), "", "ASSUMPTIONS / MISSING INPUTS", "Simplified arithmetic only. Fixed charges, taxes, tariff validity, billing dates and local settlement rules require independent review.", "", "SOURCE EVIDENCE", ...(reportEvidence.length ? reportEvidence.map(e => `${e.month} ${e.field}: page ${e.sourcePage}; parser ${e.parserId}; ${e.correctionStatus}; ${e.validity ?? "active"}; value ${String(e.correctedValue)}; source ${e.sourceText}`) : ["No PDF source evidence."] )];
     const blob = new Blob([makeTextPdf(lines).buffer as ArrayBuffer], {type:"application/pdf"}); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = "credittrail-evidence-report.pdf"; a.click(); URL.revokeObjectURL(url);
   };
 
@@ -250,7 +257,7 @@ export default function Home() {
               </div>
               <div className={`coverage-box ${isRegionalDemo?"coverage-demo":"coverage-unverified"}`}><ShieldAlert size={18}/><div><strong>{isRegionalDemo?"Reviewed illustration: West Bengal 2025":"National access · regulation not verified"}</strong><p>{isRegionalDemo?"A narrow, calendar-month WBERC example is implemented. No real utility bill verdict is possible.":"Your region is supported for manual, indicative arithmetic only. Annual settlement, actual charges and local rules are NOT verified."}</p>{source&&<a href={source.url} target="_blank" rel="noopener noreferrer">View the linked source <ArrowUpRight size={13}/></a>}</div></div>
               <div className="panel-separator"/>
-              <div className="panel-title"><div><span className="number">1</span><h3>Choose the billing method</h3></div><button className="textbtn" type="button" onClick={() => setAudit({...SAMPLE_NET_METERING,settlementProfile:isRegionalDemo?"wb-2025-monthly-demo":"unverified-arithmetic"})}><RotateCcw size={14}/> Reset demo</button></div>
+              <div className="panel-title"><div><span className="number">1</span><h3>Choose the billing method</h3></div><button className="textbtn" type="button" onClick={resetDemo}><RotateCcw size={14}/> Reset demo</button></div>
               <div className="mode-grid">
                 <button className={`mode ${audit.mode === "net-metering" ? "selected" : ""}`} onClick={() => requestModeSwitch("net-metering")} type="button" aria-pressed={audit.mode === "net-metering"}><span className="mode-top"><Zap size={19}/> {audit.mode === "net-metering" && <CheckCircle2 size={17} className="selected-check"/>}</span><strong>Net metering</strong><small>Track carried units (kWh)</small></button>
                 <button className={`mode ${audit.mode === "net-billing" ? "selected" : ""}`} onClick={() => requestModeSwitch("net-billing")} type="button" aria-pressed={audit.mode === "net-billing"}><span className="mode-top"><TrendingUp size={19}/>{audit.mode === "net-billing" && <CheckCircle2 size={17} className="selected-check"/>}</span><strong>Net billing</strong><small>Track monetary credits (₹)</small></button>

@@ -17,6 +17,12 @@ test('Only the West Bengal educational demonstration models an April reset',()=>
  assert.equal(x.rows[1].closingCredit,0);
  assert.ok(x.rows[1].notes.some(n=>n.includes('reset')));
 });
+test('Missing and unknown settlement profiles never apply the West Bengal reset',()=>{
+ const missing=reconcile({...mk(undefined), settlementProfile:undefined});
+ const unknown=reconcile({...mk(undefined), settlementProfile:'future-profile' as AuditInput['settlementProfile']});
+ assert.equal(missing.rows[1].closingCredit,100);
+ assert.equal(unknown.rows[1].closingCredit,100);
+});
 test('Unsupported ToD is rejected and produces no figures',()=>{
  const x=reconcile({...mk('unverified-arithmetic'),timeOfDay:true});
  assert.equal(x.kind,'unsupported');assert.equal(x.rows.length,0);

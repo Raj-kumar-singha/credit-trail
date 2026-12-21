@@ -184,6 +184,93 @@ test("requires explicit confirmation before replacing a duplicate month", async 
   await expect(page.locator("#month-1")).toHaveValue("2026-02");
 });
 
+test("redacts active and invalidated evidence in reports without mutating workspace", async ({ page }) => {
+  const oldSecret = "OLD_REF";
+  const newSecret = "NEW_REF";
+
+  // Always confirm the required fields explicitly. A PDF parser may leave some
+  // fields blank when a layout contains extra text or unfamiliar labels.
+  const importBill = async (
+    filename: string, month: string, opening: string, closing: string, secret: string,
+  ) => {
+    const displayMonth = month === "2026-05" ? "May 2026" : "June 2026";
+    const pdfText =
+      `CreditTrail Synthetic Net Metering Statement | Confidential customer reference: ${secret}` +
+      ` | Billing Period: ${displayMonth}` +
+      ` | Energy Imported: 2 kWh | Energy Exported: 4 kWh` +
+      ` | Opening Energy Credit: ${opening} kWh` +
+      ` | Closing Energy Credit: ${closing} kWh | Credit Unit: kWh`;
+
+    await page.getByTestId("pdf-upload").setInputFiles({
+      name: filename,
+      mimeType: "application/pdf",
+      buffer: syntheticPdf(pdfText),
+    });
+    await expect(page.getByTestId("pdf-review")).toBeVisible();
+    await page.getByTestId("pdf-mode").selectOption("net-metering");
+    await page.getByTestId("pdf-unit").selectOption("kWh");
+    await page.getByTestId("pdf-month").fill(month);
+    await page.getByTestId("pdf-imported").fill("2");
+    await page.getByTestId("pdf-exported").fill("4");
+    await page.getByTestId("pdf-opening").fill(opening);
+    await page.getByTestId("pdf-closing").fill(closing);
+    await page.getByTestId("confirm-pdf").click();
+    await expect(page.getByRole("status")).toContainText("Confirmed imported fields");
+  };
+
+  const exportJson = async (buttonName: string) => {
+    const downloadEvent = page.waitForEvent("download");
+    await page.getByRole("button", { name: buttonName }).click();
+    const download = await downloadEvent;
+    return JSON.parse(await readFile((await download.path())!, "utf8"));
+  };
+
+  // Jan-Apr are in the demo. May is consecutive, and later editing it
+  // must invalidate the associated imported source evidence.
+  await importBill("previous.pdf", "2026-05", "20", "22", oldSecret);
+  await page.locator("#in-4").fill("3");
+
+  // June remains active source evidence. Its mismatched opening balance
+  // must remain visible as a warning, but must not stop the import.
+  await importBill("current.pdf", "2026-06", "999", "2", newSecret);
+  await expect(page.getByTestId("continuity-warning")).toBeVisible();
+
+  // Verify the test is meaningful: both source groups contain evidence before
+  // redaction. The parser intentionally bounds source excerpts and may omit
+  // unrelated customer-reference text from those excerpts.
+  const rawReport = await exportJson("Export JSON evidence");
+  expect(rawReport.pdfEvidence.length).toBeGreaterThan(0);
+  expect(rawReport.invalidatedPdfEvidence.length).toBeGreaterThan(0);
+  expect(rawReport.pdfEvidence.some((entry: { sourceText: string }) => entry.sourceText !== "[redacted]")).toBe(true);
+  expect(rawReport.invalidatedPdfEvidence.some((entry: { sourceText: string }) => entry.sourceText !== "[redacted]")).toBe(true);
+
+  await page.getByLabel("Redact source text in every report export").check();
+  const redactedReport = await exportJson("Export JSON evidence");
+  expect(JSON.stringify(redactedReport)).not.toContain(oldSecret);
+  expect(JSON.stringify(redactedReport)).not.toContain(newSecret);
+  for (const entry of [
+    ...redactedReport.pdfEvidence,
+    ...redactedReport.invalidatedPdfEvidence,
+  ]) {
+    expect(entry.sourceText).toBe("[redacted]");
+  }
+
+  await page.getByLabel("Redact source text in every report export").uncheck();
+  const rawAgain = await exportJson("Export JSON evidence");
+  expect(rawAgain.pdfEvidence.some((entry: { sourceText: string }) => entry.sourceText !== "[redacted]")).toBe(true);
+  expect(rawAgain.invalidatedPdfEvidence.some((entry: { sourceText: string }) => entry.sourceText !== "[redacted]")).toBe(true);
+});
+
+test("Reset demo clears imported evidence and continuity state across reload", async ({ page }) => {
+  await page.locator('[data-testid="pdf-upload"]').setInputFiles({ name: "reset-warning.pdf", mimeType: "application/pdf", buffer: syntheticPdf("CreditTrail Synthetic Net Metering Statement | Billing Period: May 2026 | Energy Imported: 2 kWh | Energy Exported: 4 kWh | Opening Energy Credit: 999 kWh | Closing Energy Credit: 2 kWh | Credit Unit: kWh") });
+  await expect(page.getByTestId("pdf-review")).toBeVisible(); await page.getByTestId("pdf-opening").fill("999"); await page.getByTestId("pdf-unit").selectOption("kWh"); await page.getByTestId("confirm-pdf").click();
+  await expect(page.getByTestId("continuity-warning")).toBeVisible();
+  await page.getByRole("button", { name: "Reset demo" }).click();
+  await expect(page.getByTestId("continuity-warning")).toHaveCount(0); await expect(page.getByTestId("pdf-review")).toHaveCount(0); await expect(page.locator("#month-0")).toHaveValue("2026-01"); await expect(page.locator("#month-3")).toHaveValue("2026-04");
+  const evidenceDownload = page.waitForEvent("download"); await page.getByRole("button", { name: "Export JSON evidence" }).click(); const evidence = await readFile(await (await evidenceDownload).path()!, "utf8"); expect(evidence).toContain('"pdfEvidence": []'); expect(evidence).not.toContain("continuity-warning");
+  await page.reload(); await expect(page.getByTestId("continuity-warning")).toHaveCount(0); await expect(page.locator("#month-3")).toHaveValue("2026-04");
+});
+
 test("rejects a non-consecutive imported month without changing history", async ({ page }) => {
   await page.locator('[data-testid="pdf-upload"]').setInputFiles({
     name: "out-of-order.pdf", mimeType: "application/pdf",
