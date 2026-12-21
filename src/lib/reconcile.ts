@@ -101,7 +101,7 @@ export function reconcile(input: AuditInput): AuditResult {
     const adjustment = period.adjustment ?? 0;
     // WBERC regulations reset net-metering export credits (kWh) and net-billing
     // monetary credits at the beginning of the financial year (April).
-    if (input.settlementProfile !== "unverified-arithmetic" && period.month.endsWith("-04")) {
+    if (input.settlementProfile === "wb-2025-monthly-demo" && period.month.endsWith("-04")) {
       if (carry > 0) notes.push("April financial-year reset applied to previous accumulated credit (sections 14(5), 16(4)).");
       carry = 0;
     }
@@ -140,7 +140,7 @@ export function reconcile(input: AuditInput): AuditResult {
     });
     carry = closingCredit;
   }
-  if (input.settlementProfile === "unverified-arithmetic") {
+  if (input.settlementProfile !== "wb-2025-monthly-demo") {
     issues.push("Illustrative arithmetic only: no state, utility or annual settlement rules have been verified. No regulatory conclusion is possible.");
     if (input.periods.some(p => p.month.endsWith("-04"))) issues.push("An annual settlement boundary may occur; this preview DOES NOT model resets or end-of-year compensation.");
   }
@@ -148,9 +148,8 @@ export function reconcile(input: AuditInput): AuditResult {
   issues.push("Confirm the consumer agreement, tariff, billing dates and utility-specific orders before alleging an error.");
   if (rows.some(r => r.status === "difference")) issues.push("A difference indicates a question for investigation, not proof of overbilling.");
   return { kind: "supported", mode: input.mode, rows, issues,
-    sources: input.settlementProfile === "unverified-arithmetic"
-      ? [{ label: "National consumer rules: state commissions define billing arrangements", url: "https://upload.indiacode.nic.in/showfile?actid=AC_CEN_19_22_00001_200336_1517807317930&filename=electricity_%28rights_of_consumers%29_%28amendment%29_rules_2021.pdf&type=rule", section: "National framework; NOT an approved state-specific arithmetic formula" }]
-      : SOURCES,
+    sources: input.settlementProfile === "wb-2025-monthly-demo" ? SOURCES
+      : [{ label: "National consumer rules: state commissions define billing arrangements", url: "https://upload.indiacode.nic.in/showfile?actid=AC_CEN_19_22_00001_200336_1517807317930&filename=electricity_%28rights%20of%20consumers%29_%28amendment%29_rules_2021.pdf&type=rule", section: "National framework; NOT an approved state-specific arithmetic formula" }],
   };
 }
 
