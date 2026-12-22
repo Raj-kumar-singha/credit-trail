@@ -24,6 +24,7 @@ test('every selectable location has a directory record and safe manual fallback'
     assert.equal(ids.has(region.id), true, `missing directory entry for ${region.id}`);
     const entry = discoms.entries.find((x:{regionId:string})=>x.regionId===region.id);
     assert.ok(entry.suggestions.length >= 1);
+    assert.equal(new Set(entry.suggestions).size, entry.suggestions.length, `duplicate provider suggestion for ${region.id}`);
   }
 });
 test('Profiles declare a non-verified default and preserve primary source provenance', () => {

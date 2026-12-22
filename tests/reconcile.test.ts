@@ -80,6 +80,12 @@ test("net billing requires both rates", () => {
   assert.equal(result.kind, "unsupported");
 });
 
+test("net billing refuses previously supplied rates without explicit tariff confirmation", () => {
+  const result = reconcile({ ...SAMPLE_NET_BILLING, tariffsConfirmed: false });
+  assert.equal(result.kind, "unsupported");
+  assert.match(result.issues[0], /confirm/i);
+});
+
 test("non-consecutive months abstain rather than inventing missing credits", () => {
   const result = reconcile(withPeriods({periods:[
     {month:"2026-01",importedKwh:10,exportedKwh:20,reportedClosingCredit:10},
