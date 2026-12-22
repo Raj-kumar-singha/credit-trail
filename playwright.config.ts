@@ -15,7 +15,10 @@ export default defineConfig({
       : "npm run build && npm run start -- -p 3104",
     url: baseURL,
     env: { PLAYWRIGHT_TEST: "1" },
-    reuseExistingServer: !process.env.CI,
+    // Always start the configured production server for a release run. Reusing
+    // a stale local process caused new UI tests to exercise old code and made
+    // port 3104 cleanup appear nondeterministic.
+    reuseExistingServer: false,
     timeout: 120_000,
   },
   projects: [

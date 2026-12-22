@@ -47,7 +47,7 @@ test("adjusts a month and recalculates the illustrative credit", async ({ page }
 
 test("keeps net metering kWh and net billing INR displays distinct", async ({ page }) => {
   await expect(page.getByText("Credit unit: kWh")).toBeVisible();
-  await page.getByRole("button", { name: /Net billing/ }).click(); await page.getByRole("button", { name: /Net billing/ }).click();
+  await page.getByTestId("mode-net-billing").click(); await page.getByTestId("mode-net-billing").click();
   await page.locator(".settings-grid input").nth(1).fill("6");
   await page.locator(".settings-grid input").nth(2).fill("3");
   await page.getByTestId("confirm-tariffs").check();
@@ -65,8 +65,8 @@ test("shows an explicit warning for an unverified region", async ({ page }) => {
 });
 
 test("state change protects existing history and resets tariff confirmation", async ({ page }) => {
-  await page.getByRole("button", { name: /Net billing/ }).click();
-  await page.getByRole("button", { name: /Net billing/ }).click();
+  await page.getByTestId("mode-net-billing").click();
+  await page.getByTestId("mode-net-billing").click();
   await page.locator(".settings-grid input").nth(1).fill("6");
   await page.locator(".settings-grid input").nth(2).fill("3");
   await page.getByTestId("confirm-tariffs").check();
@@ -79,8 +79,8 @@ test("state change protects existing history and resets tariff confirmation", as
 });
 
 test("provider change cannot reuse previously confirmed net-billing tariffs", async ({ page }) => {
-  await page.getByRole("button", { name: /Net billing/ }).click();
-  await page.getByRole("button", { name: /Net billing/ }).click();
+  await page.getByTestId("mode-net-billing").click();
+  await page.getByTestId("mode-net-billing").click();
   await page.locator(".settings-grid input").nth(1).fill("6");
   await page.locator(".settings-grid input").nth(2).fill("3");
   await page.getByTestId("confirm-tariffs").check();
@@ -158,6 +158,13 @@ test("downloads a month-by-month evidence report with limitations", async ({ pag
   expect(text).toContain("Regulatory coverage");
   expect(text).toContain("not a utility-certified audit");
   expect(text).toContain("2026-01");
+});
+
+test("downloads clearly fictional sample bill PDFs", async ({ page }) => {
+  const downloadEvent = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Normal net metering PDF" }).click();
+  const download = await downloadEvent;
+  expect(download.suggestedFilename()).toBe("credittrail-synthetic-normal.pdf");
 });
 
 test("retains PDF evidence after reload and supports consecutive multi-month imports", async ({ page }) => {
