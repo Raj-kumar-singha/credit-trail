@@ -78,6 +78,17 @@ test("state change protects existing history and resets tariff confirmation", as
   await expect(page.locator("#month-3")).toHaveCount(0);
 });
 
+test("provider change cannot reuse previously confirmed net-billing tariffs", async ({ page }) => {
+  await page.getByRole("button", { name: /Net billing/ }).click();
+  await page.getByRole("button", { name: /Net billing/ }).click();
+  await page.locator(".settings-grid input").nth(1).fill("6");
+  await page.locator(".settings-grid input").nth(2).fill("3");
+  await page.getByTestId("confirm-tariffs").check();
+  await page.getByLabel("Electricity provider").fill("Different Utility");
+  await expect(page.getByText("Unable to verify safely")).toBeVisible();
+  await expect(page.getByText(/explicit confirmation.*tariffs/i)).toBeVisible();
+});
+
 test("exports and imports a validated synthetic JSON workspace", async ({ page }) => {
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export JSON workspace" }).click();

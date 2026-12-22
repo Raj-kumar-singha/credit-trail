@@ -21,6 +21,7 @@ export interface AuditInput {
   initialCredit: number;
   retailRate?: number;
   feedInRate?: number;
+  tariffsConfirmed?: boolean;
   timeOfDay: boolean;
   settlementProfile?: "wb-2025-monthly-demo" | "unverified-arithmetic";
   periods: BillingPeriod[];
@@ -107,6 +108,9 @@ export function reconcile(input: AuditInput): AuditResult {
   if (!isValid(input.initialCredit)) return unsupported("Opening credit must be a non-negative finite number.");
   if (input.mode === "net-billing" && (!isValid(input.retailRate ?? NaN) || !isValid(input.feedInRate ?? NaN) || (input.retailRate ?? 0) <= 0 || (input.feedInRate ?? 0) <= 0)) {
     return unsupported("Net billing requires explicitly supplied positive retail and feed-in tariffs. Never assume tariffs.");
+  }
+  if (input.mode === "net-billing" && input.tariffsConfirmed === false) {
+    return unsupported("Net billing requires explicit confirmation that both supplied tariffs match the current bill or agreement.");
   }
   for (const [index, p] of input.periods.entries()) {
     const ordinal = parseMonth(p.month);

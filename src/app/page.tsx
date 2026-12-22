@@ -54,7 +54,7 @@ export default function Home() {
   const region = getRegion(regionId);
   const suggestions = getSuggestedDiscoms(regionId);
   const isRegionalDemo = profile.status === "reviewed-illustration";
-  const result = useMemo(() => reconcile({...audit,settlementProfile:isRegionalDemo?"wb-2025-monthly-demo":"unverified-arithmetic"}), [audit,isRegionalDemo]);
+  const result = useMemo(() => reconcile({...audit,tariffsConfirmed,settlementProfile:isRegionalDemo?"wb-2025-monthly-demo":"unverified-arithmetic"}), [audit,isRegionalDemo,tariffsConfirmed]);
   const [continuityWarning, setContinuityWarning] = useState(() => {
     if (typeof window === "undefined") return "";
     try { return JSON.parse(window.localStorage.getItem(WORKSPACE_KEY) ?? "{}").continuityWarning ?? ""; } catch { return ""; }
