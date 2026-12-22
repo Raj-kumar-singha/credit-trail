@@ -235,6 +235,13 @@ export default function Home() {
   };
   const evidenceLabel = (candidate: ExtractedField<string | number> | undefined) => candidate ? `Page ${candidate.source.page}: “${candidate.source.text}” · ${candidate.confidence} confidence` : "Not found — enter manually if known";
   const downloadGuide = result.rows.length ? `${result.rows.length} periods calculated` : "No supported calculations";
+  const downloadSyntheticBill = (kind: "normal" | "discrepancy" | "billing" | "unsupported") => {
+    const lines = kind === "normal" ? ["CREDITTRAIL FICTIONAL DEMONSTRATION BILL", "NOT ISSUED BY A UTILITY — SYNTHETIC DATA ONLY", "Demo net-metering statement", "Billing Period: May 2026", "Energy Imported: 200 kWh", "Energy Exported: 320 kWh", "Opening Energy Credit: 0 kWh", "Closing Energy Credit: 120 kWh", "Credit Unit: kWh"]
+      : kind === "discrepancy" ? ["CREDITTRAIL FICTIONAL DEMONSTRATION BILL", "NOT ISSUED BY A UTILITY — SYNTHETIC DATA ONLY", "Demo discrepancy statement", "Billing Period: May 2026", "Energy Imported: 200 kWh", "Energy Exported: 320 kWh", "Opening Energy Credit: 999 kWh", "Closing Energy Credit: 2 kWh", "Credit Unit: kWh"]
+      : kind === "billing" ? ["CREDITTRAIL FICTIONAL DEMONSTRATION BILL", "NOT ISSUED BY A UTILITY — SYNTHETIC DATA ONLY", "Demo net-billing statement", "Bill Month: July 2026", "Grid Import Energy: 120 kWh", "Solar Export Energy: 300 kWh", "Opening Monetary Credit: 0 INR", "Closing Monetary Credit: 180 INR", "Retail Tariff: 6 INR/kWh", "Feed-in Tariff: 3 INR/kWh", "Credit Unit: INR"]
+      : ["CREDITTRAIL FICTIONAL DEMONSTRATION BILL", "NOT ISSUED BY A UTILITY — SYNTHETIC DATA ONLY", "Unsupported-layout example", "This document intentionally omits the labeled fields required by the local synthetic parser.", "Do not treat this document as a real bill."];
+    const blob = new Blob([makeTextPdf(lines).buffer as ArrayBuffer], {type:"application/pdf"}); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = `credittrail-synthetic-${kind}.pdf`; a.click(); URL.revokeObjectURL(url);
+  };
   const source = getSource(profile.sourceIds[0]);
   return <div className="site">
     <header className="topbar">
@@ -281,8 +288,8 @@ export default function Home() {
               <div className="panel-separator"/>
               <div className="panel-title"><div><span className="number">1</span><h3>Choose the billing method</h3></div><button className="textbtn" type="button" onClick={resetDemo}><RotateCcw size={14}/> Reset demo</button></div>
               <div className="mode-grid">
-                <button className={`mode ${audit.mode === "net-metering" ? "selected" : ""}`} onClick={() => requestModeSwitch("net-metering")} type="button" aria-pressed={audit.mode === "net-metering"}><span className="mode-top"><Zap size={19}/> {audit.mode === "net-metering" && <CheckCircle2 size={17} className="selected-check"/>}</span><strong>Net metering</strong><small>Track carried units (kWh)</small></button>
-                <button className={`mode ${audit.mode === "net-billing" ? "selected" : ""}`} onClick={() => requestModeSwitch("net-billing")} type="button" aria-pressed={audit.mode === "net-billing"}><span className="mode-top"><TrendingUp size={19}/>{audit.mode === "net-billing" && <CheckCircle2 size={17} className="selected-check"/>}</span><strong>Net billing</strong><small>Track monetary credits (₹)</small></button>
+                <button data-testid="mode-net-metering" className={`mode ${audit.mode === "net-metering" ? "selected" : ""}`} onClick={() => requestModeSwitch("net-metering")} type="button" aria-pressed={audit.mode === "net-metering"}><span className="mode-top"><Zap size={19}/> {audit.mode === "net-metering" && <CheckCircle2 size={17} className="selected-check"/>}</span><strong>Net metering</strong><small>Track carried units (kWh)</small></button>
+                <button data-testid="mode-net-billing" className={`mode ${audit.mode === "net-billing" ? "selected" : ""}`} onClick={() => requestModeSwitch("net-billing")} type="button" aria-pressed={audit.mode === "net-billing"}><span className="mode-top"><TrendingUp size={19}/>{audit.mode === "net-billing" && <CheckCircle2 size={17} className="selected-check"/>}</span><strong>Net billing</strong><small>Track monetary credits (₹)</small></button>
               </div>
               <div className="settings-grid">
                 <label className="input-block"><span>Opening credit ({unit})</span><input type="number" min="0" step="any" value={Number.isFinite(audit.initialCredit) ? audit.initialCredit : ""} onChange={e => { setPdfEvidence(before => before.map(x => ({...x, validity:"invalidated"}))); setAudit(a => ({...a, initialCredit: e.target.value === "" ? NaN : Number(e.target.value)})); }}/></label>
@@ -327,6 +334,7 @@ export default function Home() {
                     <button className="downloadbutton" data-testid="confirm-pdf" type="button" onClick={confirmPdfImport}>{pdfReplacePending ? "Confirm replacement and reconcile" : "Confirm reviewed fields and reconcile"}</button>
                   </>}
                 </div>}
+                <div className="sample-bills" aria-labelledby="sample-bills-heading"><strong id="sample-bills-heading">Download fictional sample bills</strong><small>These documents contain synthetic data only and are safe for demonstrating the review workflow.</small><div className="sample-bill-actions"><button type="button" className="addbtn" onClick={()=>downloadSyntheticBill("normal")}>Normal net metering PDF</button><button type="button" className="addbtn" onClick={()=>downloadSyntheticBill("discrepancy")}>Discrepancy PDF</button><button type="button" className="addbtn" onClick={()=>downloadSyntheticBill("billing")}>Net billing PDF</button><button type="button" className="addbtn" onClick={()=>downloadSyntheticBill("unsupported")}>Unsupported example PDF</button></div></div>
               </section>
               {notice&&<p className="local-notice" role="status">{notice}</p>}
               <div className="trustnote"><ShieldCheck size={19}/><p>Workspace data is saved as JSON in this browser on this device; it is not sent to our server. Avoid entering personal account numbers. You can export or clear local data.</p></div>

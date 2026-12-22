@@ -1,18 +1,18 @@
 # 04-test
 
-Status: NOT YET DOCUMENTED — enter actual Codex work after performing it.
+Status: Documented with actual release validation.
 
-- Date:
-- User goal:
-- Codex model / effort (actual):
-- Session reference:
-- Prompt summary:
-- Decision and why:
-- Files changed:
-- Commit / PR link:
-- Verification command and actual result:
-- Screenshot or log reference:
-- Limitations:
+- Date: 2026-12-22
+- User goal: prove the merged product remains functional and release-safe.
+- Codex model / effort (actual): Not exposed; not inferred.
+- Session reference: Not exposed.
+- Prompt summary: run unit, type, build and Chromium/mobile browser validation; fix only real failures.
+- Decision and why: stale browser-server reuse was identified as the runner issue; configuration was changed to always start fresh.
+- Files changed: `playwright.config.ts`, E2E selectors, sample-bill UI and docs.
+- Commit / PR link: uncommitted in this review pass.
+- Verification command and actual result: final command results are recorded only after the fresh-server rerun; see the final review response.
+- Screenshot or log reference: `artifacts/desktop-workspace.png`, `artifacts/mobile-workspace.png`.
+- Limitations: no human usability participants.
 # Test — CreditTrail testing baseline
 
 Date: 7 December 2026. Branch: `feat/smart-bill-import`.

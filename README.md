@@ -27,6 +27,8 @@ npx playwright install chromium   # first local run
 npx playwright test
 ```
 
+Playwright always starts a fresh production server for each run. Ensure port `3104` is free before running the suite; do not leave a manually started Next.js server on that port.
+
 The browser tests use fictional data only. They cover initial render, month inspection, adjustment recalculation, kWh versus INR units, unverified-region warnings, JSON import/export, and a 360px mobile viewport. They do not certify tariffs, prove overbilling, parse PDFs, or validate real utility bills. CI installs Chromium and its system dependencies before running the same suite.
 
 Milestone 2 adds a browser-local Smart Bill Import panel for three synthetic selectable-text PDF layouts. It shows page/text evidence and review guidance, requires confirmation or correction before reconciliation, and rejects OCR/scanned, encrypted, unsupported, or oversized inputs. PDF text and files are not sent to a server. Real DISCOM layouts and tariff verification remain unsupported.
@@ -41,6 +43,10 @@ Run `npm run build` before deploying. The browser importer supports only three s
 - Gross metering, Time-of-Day, slab tariffs, fixed charges, end-of-year compensation, real reading periods and company-specific adjustments are **excluded**.
 - A mismatch is a **question to investigate**, not evidence of overcharging, fraud, or a refund.
 - Changing location with existing history or PDF evidence requires an explicit clear-history confirmation. Changing the provider clears tariff confirmation and invalidates source attribution rather than silently reusing it.
+
+## Synthetic demonstration bills
+
+The workspace provides four browser-generated, clearly fictional PDFs: normal net metering, a continuity discrepancy, net billing with fictional rates, and an unsupported-layout example. They contain no real customer information, utility logos or official bill branding. Supported samples still require field review and explicit confirmation before they enter the workspace; the unsupported sample is rejected safely.
 
 ## Privacy / JSON database
 - Static, human-reviewable version-controlled policy JSON is the reference database.
