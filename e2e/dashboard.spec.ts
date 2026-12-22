@@ -59,8 +59,8 @@ test("keeps net metering kWh and net billing INR displays distinct", async ({ pa
 test("shows an explicit warning for an unverified region", async ({ page }) => {
   await page.getByLabel("State or union territory").selectOption({ label: "Gujarat" });
   await page.getByRole("button", { name: /Clear history and change location/ }).click();
-  await expect(page.locator(".coverage-box strong")).toContainText("regulation not verified");
-  await expect(page.locator(".coverage-box p")).toContainText("NOT verified");
+  await expect(page.locator(".coverage-box strong")).toContainText("local rules not verified");
+  await expect(page.locator(".coverage-box p")).toContainText("indicative arithmetic only");
   await expect(page.getByText("UNVERIFIED RULES")).toBeVisible();
 });
 
@@ -143,7 +143,7 @@ test("remains usable at a 360px mobile viewport", async ({ page }) => {
   await expect(page.getByRole("link", { name: /Open free audit/ })).toBeVisible();
   await page.getByLabel("State or union territory").selectOption({ label: "Delhi" });
   await page.getByRole("button", { name: /Clear history and change location/ }).click();
-  await expect(page.locator(".coverage-box strong")).toContainText("regulation not verified");
+  await expect(page.locator(".coverage-box strong")).toContainText("local rules not verified");
   await expect(page.locator("body")).toHaveCSS("overflow-x", "visible");
 });
 
