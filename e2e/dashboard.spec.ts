@@ -129,6 +129,7 @@ test("restores continuity warning and redaction default after workspace reload",
   const workspaceDownload = page.waitForEvent("download"); await page.getByRole("button", { name: "Export JSON workspace" }).click();
   const workspace = JSON.parse(await readFile(await (await workspaceDownload).path()!, "utf8"));
   expect(workspace.audit.periods[1].reportedOpeningCredit).toBe(999);
+  expect(workspace.continuityWarning).toContain("bill-reported opening credit 999");
 });
 
 test("shows insufficient data when every reported closing balance is missing", async ({ page }) => {

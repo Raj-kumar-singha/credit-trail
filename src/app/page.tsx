@@ -97,7 +97,7 @@ export default function Home() {
     if (file.size > 500_000) { setNotice("JSON must be smaller than 500 KB.");return; }
     const parsed = parseWorkspace(await file.text());
     if (!parsed) { setNotice("Unable to import: invalid CreditTrail v2 workspace JSON."); return; }
-    setAudit(parsed.audit); setRegionId(parsed.regionId); setProvider(parsed.provider); setPdfEvidence(parsed.pdfEvidence ?? []);
+    setAudit(parsed.audit); setRegionId(parsed.regionId); setProvider(parsed.provider); setPdfEvidence(parsed.pdfEvidence ?? []); setTariffsConfirmed(false);
     setContinuityWarning(parsed.continuityWarning ?? getContinuityWarning(parsed.audit, reconcile({...parsed.audit, settlementProfile: parsed.regionId === "west-bengal" ? "wb-2025-monthly-demo" : "unverified-arithmetic"})) ?? "");
     setNotice("Imported your locally selected workspace. Verify every figure before relying on it.");
   };
@@ -177,7 +177,7 @@ export default function Home() {
     const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="credittrail-neutral-questions.txt";a.click();URL.revokeObjectURL(url);
   };
   const exportWorkspace = () => {
-    const payload: Workspace = {version:2,regionId,provider,audit,pdfEvidence: pdfEvidence.length ? pdfEvidence : undefined};
+    const payload: Workspace = {version:2,regionId,provider,audit,pdfEvidence: pdfEvidence.length ? pdfEvidence : undefined,continuityWarning: continuityWarning || undefined};
     const blob = new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
     const url = URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="credittrail-workspace.json";a.click();URL.revokeObjectURL(url);
   };
