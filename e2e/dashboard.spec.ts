@@ -165,6 +165,12 @@ test("downloads clearly fictional sample bill PDFs", async ({ page }) => {
   await page.getByRole("button", { name: "Normal net metering PDF" }).click();
   const download = await downloadEvent;
   expect(download.suggestedFilename()).toBe("credittrail-synthetic-normal.pdf");
+  const pdfBytes = await readFile((await download.path())!);
+  expect(pdfBytes.subarray(0, 8).toString("ascii")).toBe("%PDF-1.4");
+  const pdfText = pdfBytes.toString("latin1");
+  expect(pdfText).toContain("CREDITTRAIL FICTIONAL DEMONSTRATION BILL");
+  expect(pdfText).toContain("Energy Imported: 200 kWh");
+  expect(pdfText).toContain("Closing Energy Credit: 120 kWh");
 });
 
 test("retains PDF evidence after reload and supports consecutive multi-month imports", async ({ page }) => {
