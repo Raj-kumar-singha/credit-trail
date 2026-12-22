@@ -52,6 +52,29 @@ export interface AuditResult {
   sources: { label: string; url: string; section: string }[];
 }
 
+
+/** Rebuilds a continuity warning from persisted inputs and deterministic rows. */
+export function getContinuityWarning(input: AuditInput, result: AuditResult): string | null {
+  for (let index = 1; index < input.periods.length; index += 1) {
+    const reportedOpening = input.periods[index].reportedOpeningCredit;
+    const priorReportedClosing = input.periods[index - 1].reportedClosingCredit;
+    if (reportedOpening === null || reportedOpening === undefined || priorReportedClosing === null) continue;
+    const tolerance = input.mode === "net-metering" ? 0.001 : 0.01;
+    if (Math.abs(reportedOpening - priorReportedClosing) > tolerance) return `Unresolved continuity discrepancy: bill-reported opening credit ${reportedOpening} differs from preceding calculated carry ${priorReportedClosing}. Both values are preserved; investigate the source bill and billing continuity.`;
+  }
+  for (let index = 0; index < result.rows.length; index += 1) {
+    const reportedOpening = input.periods[index]?.reportedOpeningCredit;
+    if (reportedOpening === null || reportedOpening === undefined) continue;
+    const calculatedOpening = index === 0 ? input.initialCredit : result.rows[index - 1]?.closingCredit;
+    if (calculatedOpening === undefined) continue;
+    const tolerance = input.mode === "net-metering" ? 0.001 : 0.01;
+    if (Math.abs(reportedOpening - calculatedOpening) <= tolerance) continue;
+    const prior = index === 0 ? "initial calculated opening" : "preceding calculated carry";
+    return `Unresolved continuity discrepancy: bill-reported opening credit ${reportedOpening} differs from ${prior} ${calculatedOpening}. Both values are preserved; investigate the source bill and billing continuity.`;
+  }
+  return null;
+}
+
 export const WBERC_SOURCE = "https://wberc.gov.in/sites/default/files/Regulation%2081_0.pdf";
 export const SOURCES = [
   { label: "WBERC Regulation 81/WBERC (2025)", url: WBERC_SOURCE, section: "14: net metering, 16: net billing, annexures 2–3" },
@@ -168,5 +191,15 @@ export const SAMPLE_NET_BILLING: AuditInput = {
   periods: [
     { month: "2026-08", importedKwh: 120, exportedKwh: 300, reportedClosingCredit: 180 },
     { month: "2026-09", importedKwh: 110, exportedKwh: 200, reportedClosingCredit: 120 },
+  ],
+};
+
+/** Fictional all-India preview; deliberately has no West Bengal settlement reset. */
+export const SAMPLE_INDIA_NET_METERING: AuditInput = {
+  mode: "net-metering", initialCredit: 0, timeOfDay: false, settlementProfile: "unverified-arithmetic",
+  periods: [
+    { month: "2026-01", importedKwh: 180, exportedKwh: 240, reportedClosingCredit: null },
+    { month: "2026-02", importedKwh: 200, exportedKwh: 160, reportedClosingCredit: null },
+    { month: "2026-03", importedKwh: 190, exportedKwh: 230, reportedClosingCredit: null },
   ],
 };

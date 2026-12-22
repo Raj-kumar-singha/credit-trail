@@ -15,6 +15,17 @@ test('All 28 states and 8 union territories are selectable without pretending re
   assert.equal(data.regions.some((x:{id:string})=>x.id==='west-bengal'),true);
   assert.equal(data.regions.every((x:{regulatoryCoverage:string})=>x.regulatoryCoverage!=='certified'),true);
 });
+
+test('every selectable location has a directory record and safe manual fallback', () => {
+  const data = read('regions.json');
+  const discoms = read('discoms.json');
+  const ids = new Set(discoms.entries.map((x:{regionId:string})=>x.regionId));
+  for (const region of data.regions) {
+    assert.equal(ids.has(region.id), true, `missing directory entry for ${region.id}`);
+    const entry = discoms.entries.find((x:{regionId:string})=>x.regionId===region.id);
+    assert.ok(entry.suggestions.length >= 1);
+  }
+});
 test('Profiles declare a non-verified default and preserve primary source provenance', () => {
   const data=read('policy-profiles.json');
   assert.equal(data.profiles[0].regionId,'*');

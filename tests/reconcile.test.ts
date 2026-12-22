@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { reconcile, SAMPLE_NET_METERING, SAMPLE_NET_BILLING, type AuditInput } from "../src/lib/reconcile.ts";
+import { reconcile, SAMPLE_NET_METERING, SAMPLE_NET_BILLING, SAMPLE_INDIA_NET_METERING, getContinuityWarning, type AuditInput } from "../src/lib/reconcile.ts";
 
 const withPeriods = (input: Partial<AuditInput>): AuditInput => ({
   ...SAMPLE_NET_METERING, ...input,
@@ -14,6 +14,13 @@ test("sample: detects specific February discrepancy", () => {
   assert.equal(result.rows[1].status, "difference");
   assert.equal(result.rows[1].difference, -10);
   assert.equal(result.rows[0].status, "matches");
+});
+
+test("generic India preview does not apply the West Bengal settlement reset", () => {
+  const result = reconcile(SAMPLE_INDIA_NET_METERING);
+  assert.equal(result.kind, "supported");
+  assert.equal(result.rows[1].openingCredit, 60);
+  assert.match(result.issues[0], /no state, utility or annual settlement rules/i);
 });
 
 test("evidence rows expose exact inputs, adjustment and formula", () => {
@@ -89,6 +96,26 @@ test("negative values are rejected", () => {
 test("missing reported credit is not treated as confirmed match", () => {
   const result = reconcile(withPeriods({periods:[{month:"2026-01",importedKwh:1,exportedKwh:2,reportedClosingCredit:null}]}));
   assert.equal(result.rows[0].status, "not-reported");
+});
+
+test("continuity warning can be reconstructed from imported reported openings", () => {
+  const input = withPeriods({ periods: [
+    { ...SAMPLE_NET_METERING.periods[0], reportedOpeningCredit: 0 },
+    { ...SAMPLE_NET_METERING.periods[1], reportedOpeningCredit: 999 },
+  ] });
+  const result = reconcile(input);
+  assert.match(getContinuityWarning(input, result) ?? "", /bill-reported opening credit 999 differs from preceding calculated carry/);
+});
+
+test("continuity warning preserves reported opening and calculated carry separately", () => {
+  const input = withPeriods({ periods: [
+    { ...SAMPLE_NET_METERING.periods[0], reportedOpeningCredit: 0 },
+    { ...SAMPLE_NET_METERING.periods[1], reportedOpeningCredit: 30 },
+  ] });
+  const result = reconcile(input);
+  assert.match(getContinuityWarning(input, result) ?? "", /bill-reported opening credit 30 differs from preceding calculated carry 120/);
+  assert.equal(result.rows[1].reportedOpeningCredit, 30);
+  assert.equal(result.rows[1].openingCredit, 120);
 });
 
 test("rounded monetary arithmetic handles fractional rates", () => {

@@ -35,11 +35,12 @@ Run `npm run build` before deploying. The browser importer supports only three s
 
 ## How India-wide coverage actually works
 - **All 28 states + 8 UTs** are listed in `data/registry/regions.json`.
-- Suggested provider names are incomplete **lookup conveniences**, not official tariff coverage.
+- `data/registry/discoms.json` now has a directory record for all 36 locations. Named suggestions remain limited to the locations with existing source-backed research; the other locations deliberately expose only `Other / not listed` and manual provider entry. This directory is not a verified tariff database.
 - West Bengal has a narrow WBERC 2025 calendar-month illustration with explicit assumptions. Other regions return **unverified indicative arithmetic**, never a regulation-approved verdict.
 - User-supplied retail / feed-in tariffs are **not verified official rates**.
 - Gross metering, Time-of-Day, slab tariffs, fixed charges, end-of-year compensation, real reading periods and company-specific adjustments are **excluded**.
 - A mismatch is a **question to investigate**, not evidence of overcharging, fraud, or a refund.
+- Changing location with existing history or PDF evidence requires an explicit clear-history confirmation. Changing the provider clears tariff confirmation and invalidates source attribution rather than silently reusing it.
 
 ## Privacy / JSON database
 - Static, human-reviewable version-controlled policy JSON is the reference database.
