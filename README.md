@@ -1,8 +1,20 @@
 # CreditTrail India ☀️ — Nationwide JSON-first audit workspace
 
-**v0.2 contest starter, dated 6 December 2026.** India-wide *location selection*, not India-wide *regulatory verification*. Built on the earlier CreditTrail v0.1 starter. It is a functional, manual-entry, deterministic multi-month solar-credit **illustration** with transparent limitations, JSON data and a responsive interface.
+**Competition MVP.** CreditTrail India is a completed, responsive, no-signup workspace for deterministic multi-month solar-credit continuity checks. It supports manual figures, four fictional sample PDFs, browser-local evidence review, JSON workspace portability, redacted reports and transparent regulatory limitations. India-wide location selection is supported; India-wide regulatory verification is not.
+
+**Production:** https://credit-trail-sqbq.vercel.app/
 
 > **Provenance:** This starter code and documentation were prepared with ChatGPT, not with a Codex coding session. Don't represent these files as Codex-created evidence. Use Codex now to review, test, extend, ship, and preserve real session details in `docs/codex-evidence/`.
+
+Subsequent repository work was reviewed and extended through genuine engineering sessions recorded in the repository history and evidence documents. Runtime model names, reasoning settings and historical session links were not exposed in the available environment and are intentionally not inferred.
+
+## Submission and evidence guide
+
+- [Final submission audit](docs/final-submission-audit.md)
+- [Judging scorecard mapping](docs/final-scorecard-mapping.md)
+- [Three-minute demonstration guide](docs/submission-demo.md)
+- [Architecture overview](docs/architecture/HLD.md) · [architecture diagram](docs/architecture/credittrail-hld.svg)
+- [Codex lifecycle evidence](docs/codex-evidence/README.md)
 
 ## Run on Windows, Linux or macOS
 Node.js 22.16+ / npm required:
@@ -29,7 +41,7 @@ npx playwright test
 
 Playwright always starts a fresh production server for each run. Ensure port `3104` is free before running the suite; do not leave a manually started Next.js server on that port.
 
-The browser tests use fictional data only. They cover initial render, month inspection, adjustment recalculation, kWh versus INR units, unverified-region warnings, JSON import/export, and a 360px mobile viewport. They do not certify tariffs, prove overbilling, parse PDFs, or validate real utility bills. CI installs Chromium and its system dependencies before running the same suite.
+Verified local baseline: **44 unit tests passed** and **44 Playwright tests passed** across Chromium and mobile, with typecheck and production build passing. The browser tests use fictional data only. They cover initial render, month inspection, adjustment recalculation, kWh versus INR units, unverified-region warnings, JSON import/export, synthetic PDF download/import/rejection, report redaction and a 360px mobile viewport. They do not certify tariffs, prove overbilling or validate real utility bills. CI installs Chromium and its system dependencies before running the same suite; remote Actions status is recorded separately in the final audit.
 
 Milestone 2 adds a browser-local Smart Bill Import panel for three synthetic selectable-text PDF layouts. It shows page/text evidence and review guidance, requires confirmation or correction before reconciliation, and rejects OCR/scanned, encrypted, unsupported, or oversized inputs. PDF text and files are not sent to a server. Real DISCOM layouts and tariff verification remain unsupported.
 
@@ -78,7 +90,7 @@ credittrail-audit/
 │   ├── skills/SKILLS_SH.md
 │   ├── DELIVERY_PLAN_DEC_2026.md
 │   ├── CODEX_NEXT_STEPS.md
-│   └── codex-evidence/           # EMPTY templates for real Codex stages
+│   └── codex-evidence/           # Lifecycle evidence, model log and test records
 └── .github/workflows/ci.yml
 ```
 
@@ -88,8 +100,11 @@ credittrail-audit/
 ## Market position
 Direct overlap exists with INDEM, KikoBits, BillTrends and utility tools. The **research hypothesis**, not a proven unique patentable feature, is an extremely transparent, privacy-first, policy-provenance-driven multi-month solar credit continuity workspace, without mandatory signup. Read `docs/research/COMPETITOR_AND_MARKET_ANALYSIS.md` before making originality claims.
 
-## What remains to build
-OCR; real DISCOM layout coverage beyond the three synthetic text layouts; true DISCOM/state-by-state verified tariff profiles; end-of-year settlement models across regions; automated official policy refresh/review; encrypted storage; and live deployment. Reports are illustrative evidence exports, not certified audits or legal conclusions.
+## Current features and future scope
+
+Current MVP features include all 36 state/UT selectors, generic indicative arithmetic, a narrow West Bengal educational settlement illustration, net-metering kWh and net-billing INR separation, continuity evidence inspection, four fictional sample PDFs, explicit field confirmation, JSON import/export, redacted text/PDF/JSON reports, clarification questions, responsive layouts, browser-local privacy and CI automation.
+
+Future scope includes OCR; real DISCOM layout coverage beyond the synthetic text layouts; state/DISCOM verified tariff profiles; end-of-year settlement models across regions; automated official policy refresh/review; encrypted storage; and broader human usability research. These are not presented as completed features. Reports remain illustrative evidence exports, not certified audits or legal conclusions.
 
 ## Official resources
 - Challenge: https://www.geeksforgeeks.org/build-with-codex-access-code#challenge
