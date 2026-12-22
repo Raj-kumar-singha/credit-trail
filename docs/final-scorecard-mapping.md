@@ -38,7 +38,8 @@ Verified in this review:
 - `npm.cmd run test`: 44 passed, 0 failed.
 - `npm.cmd run typecheck`: passed.
 - `npm.cmd run build`: passed.
-- `npx.cmd playwright test --workers=1`: 42 passed across Chromium and mobile.
+
+- `npx.cmd playwright test --workers=1`: 44 passed across Chromium and mobile, with a fresh isolated server and clean exit code 0.
 - Favicon served locally with HTTP 200.
 - Desktop/mobile screenshots exist in `artifacts/`.
 - CI workflow includes deterministic tests, typecheck, build and Playwright.
