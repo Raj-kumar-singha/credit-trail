@@ -17,11 +17,13 @@ Production URL: https://credit-trail-sqbq.vercel.app/
 | Local production build | `npm.cmd run build` | Passed | Local command output | VERIFIED | None |
 | Fresh Playwright suite | `CI=1 npx.cmd playwright test --workers=1` with stale port process stopped and fresh server | 44 passed, clean exit code 0 | Local command output | VERIFIED | None |
 | Codex evidence | Reviewed evidence pack and model log | Lifecycle summaries are present, but runtime model/session metadata is unavailable | `docs/codex-evidence/`, `model-usage.md` | PARTIALLY VERIFIED | Attach authentic session exports/links manually if required by the contest |
+| Human usability feedback | Checked repository evidence | No genuine participant sessions or feedback are recorded | `docs/usability-feedback-template.md` | MANUAL ACTION REQUIRED | Conduct 3–5 real sessions and record anonymized results if required |
+| Demonstration video | User-provided status | User reports that a three-minute narrated video exists separately; no video asset was inspected in this repository | `docs/submission-demo.md` | PARTIALLY VERIFIED | Upload video and verify public accessibility manually |
 
 ## Repository state
 
 - Current local branch: `fix/final-product-polish`.
-- Local HEAD: `249b6abbc4c364e0591fac907b474124cb46722d`.
+- Local HEAD: `e3b698e9751c02447fe711e368b2b929b803b794`.
 - Remote `fix/final-product-polish`: `249b6abbc4c364e0591fac907b474124cb46722d`.
 - Remote `main`: `a8d1c6d305e9500058d6ed7104a961965c2a1e2e`.
 - This audit made no push, merge or deployment.
@@ -36,7 +38,7 @@ Production URL: https://credit-trail-sqbq.vercel.app/
 | Build | VERIFIED | Implementation history, source files, commits and `03-build.md` |
 | Test | VERIFIED | 44 unit tests and 44 Playwright tests with clean exit; `04-test.md` |
 | Review | PARTIALLY VERIFIED | Review documents and current audit; no external human review evidence |
-| Document | VERIFIED | README, scorecard mapping, demo script and evidence documents |
+| Document | VERIFIED | README, scorecard mapping, demo script, usability template and evidence documents |
 | Ship | PARTIALLY VERIFIED | Public URL responds, but Vercel commit synchronization is unverified |
 | Automate | PARTIALLY VERIFIED | CI workflow is present and locally mirrored; remote Actions result was inaccessible |
 
@@ -57,4 +59,5 @@ No numeric score is assigned because the judging decision depends on external ev
 3. Attach authentic Codex session IDs/links and model/reasoning settings if the challenge requires them. The current runtime did not expose them.
 4. Keep the limitation explicit: 26 DISCOM records are manual-only and only the West Bengal educational settlement profile is reviewed.
 5. Human usability testing remains unperformed; automated and simulated walkthroughs must not be described as participant feedback.
-6. Decide whether to commit/push the latest local audit-document changes. This audit did not perform Git writes.
+6. Upload the separately created demonstration video and verify anonymous/public access.
+7. This audit's documentation changes still require a local commit; no push, merge or deployment was performed.

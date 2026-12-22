@@ -14,7 +14,7 @@ Subsequent repository work was reviewed and extended through genuine engineering
 - [Judging scorecard mapping](docs/final-scorecard-mapping.md)
 - [Three-minute demonstration guide](docs/submission-demo.md)
 - [Architecture overview](docs/architecture/HLD.md) · [architecture diagram](docs/architecture/credittrail-hld.svg)
-- [Codex lifecycle evidence](docs/codex-evidence/README.md)
+- [Codex lifecycle evidence index](docs/codex-evidence/README.md): [Understand](docs/codex-evidence/01-understand.md), [Plan](docs/codex-evidence/02-plan.md), [Build](docs/codex-evidence/03-build.md), [Test](docs/codex-evidence/04-test.md), [Review](docs/codex-evidence/05-review.md), [Document](docs/codex-evidence/06-document.md), [Ship](docs/codex-evidence/07-ship.md), [Automate](docs/codex-evidence/08-automate.md)
 
 ## Run on Windows, Linux or macOS
 Node.js 22.16+ / npm required:

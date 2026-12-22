@@ -17,7 +17,7 @@ Evidence exists for the eight intended stages, but the early template files are 
 | Ship | `docs/codex-evidence/07-ship.md` template, Vercel URL and GitHub branch history | A public deployment and merged release branch were observed, but this review did not redeploy. |
 | Automate | `.github/workflows/ci.yml`, `08-automate.md` | CI runs install, tests, typecheck, build, Chromium and artifact upload. |
 
-**Reviewer assessment:** strong implementation depth, reduced evidence score because some lifecycle templates remain placeholders and session links are unavailable.
+**Reviewer assessment:** strong implementation depth; session links and runtime model metadata remain unavailable.
 
 ## 2. Codex Capability Use and Fit — 25 marks
 
@@ -57,4 +57,4 @@ The problem is concrete: solar owners need a private, understandable way to comp
 1. Attach authentic Codex session links/exports and actual model/reasoning metadata if the challenge requires them. The repository cannot infer these.
 2. Do not describe the app as nationwide regulatory verification. Twenty-six DISCOM records remain manual-only and only West Bengal has a reviewed educational settlement profile.
 3. Confirm the final Vercel deployment contains the merged commit before submitting.
-4. Replace or complete the generic lifecycle templates only with real session evidence; empty templates are not proof of work.
+4. Attach authentic session exports/links if the challenge requires them; unavailable metadata must not be reconstructed.
