@@ -94,6 +94,32 @@
         "TGNPDCL",
         "Other / not listed"
       ]
-    }
+    },
+    { "regionId": "andhra-pradesh", "suggestions": ["Other / not listed"], "sourceStatus": "manual-only", "sourceUrl": null, "verifiedAt": null },
+    { "regionId": "arunachal-pradesh", "suggestions": ["Other / not listed"], "sourceStatus": "manual-only", "sourceUrl": null, "verifiedAt": null },
+    { "regionId": "assam", "suggestions": ["Other / not listed"], "sourceStatus": "manual-only", "sourceUrl": null, "verifiedAt": null },
+    { "regionId": "bihar", "suggestions": ["Other / not listed"], "sourceStatus": "manual-only", "sourceUrl": null, "verifiedAt": null },
+    { "regionId": "chhattisgarh", "suggestions": ["Other / not listed"], "sourceStatus": "manual-only", "sourceUrl": null, "verifiedAt": null },
+    { "regionId": "goa", "suggestions": ["Other / not listed"], "sourceStatus": "manual-only", "sourceUrl": null, "verifiedAt": null },
+    { "regionId": "haryana", "suggestions": ["Other / not listed"], "sourceStatus": "manual-only", "sourceUrl": null, "verifiedAt": null },
+    { "regionId": "himachal-pradesh", "suggestions": ["Other / not listed"], "sourceStatus": "manual-only", "sourceUrl": null, "verifiedAt": null },
+    { "regionId": "jharkhand", "suggestions": ["Other / not listed"], "sourceStatus": "manual-only", "sourceUrl": null, "verifiedAt": null },
+    { "regionId": "madhya-pradesh", "suggestions": ["Other / not listed"], "sourceStatus": "manual-only", "sourceUrl": null, "verifiedAt": null },
+    { "regionId": "manipur", "suggestions": ["Other / not listed"], "sourceStatus": "manual-only", "sourceUrl": null, "verifiedAt": null },
+    { "regionId": "meghalaya", "suggestions": ["Other / not listed"], "sourceStatus": "manual-only", "sourceUrl": null, "verifiedAt": null },
+    { "regionId": "mizoram", "suggestions": ["Other / not listed"], "sourceStatus": "manual-only", "sourceUrl": null, "verifiedAt": null },
+    { "regionId": "nagaland", "suggestions": ["Other / not listed"], "sourceStatus": "manual-only", "sourceUrl": null, "verifiedAt": null },
+    { "regionId": "odisha", "suggestions": ["Other / not listed"], "sourceStatus": "manual-only", "sourceUrl": null, "verifiedAt": null },
+    { "regionId": "punjab", "suggestions": ["Other / not listed"], "sourceStatus": "manual-only", "sourceUrl": null, "verifiedAt": null },
+    { "regionId": "sikkim", "suggestions": ["Other / not listed"], "sourceStatus": "manual-only", "sourceUrl": null, "verifiedAt": null },
+    { "regionId": "tripura", "suggestions": ["Other / not listed"], "sourceStatus": "manual-only", "sourceUrl": null, "verifiedAt": null },
+    { "regionId": "uttarakhand", "suggestions": ["Other / not listed"], "sourceStatus": "manual-only", "sourceUrl": null, "verifiedAt": null },
+    { "regionId": "andaman-nicobar-islands", "suggestions": ["Other / not listed"], "sourceStatus": "manual-only", "sourceUrl": null, "verifiedAt": null },
+    { "regionId": "chandigarh", "suggestions": ["Other / not listed"], "sourceStatus": "manual-only", "sourceUrl": null, "verifiedAt": null },
+    { "regionId": "dadra-nagar-haveli-daman-diu", "suggestions": ["Other / not listed"], "sourceStatus": "manual-only", "sourceUrl": null, "verifiedAt": null },
+    { "regionId": "jammu-kashmir", "suggestions": ["Other / not listed"], "sourceStatus": "manual-only", "sourceUrl": null, "verifiedAt": null },
+    { "regionId": "ladakh", "suggestions": ["Other / not listed"], "sourceStatus": "manual-only", "sourceUrl": null, "verifiedAt": null },
+    { "regionId": "lakshadweep", "suggestions": ["Other / not listed"], "sourceStatus": "manual-only", "sourceUrl": null, "verifiedAt": null },
+    { "regionId": "puducherry", "suggestions": ["Other / not listed"], "sourceStatus": "manual-only", "sourceUrl": null, "verifiedAt": null }
   ]
 }

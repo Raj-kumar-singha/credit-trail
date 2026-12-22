@@ -7,8 +7,8 @@ import {
   ShieldAlert, CalendarClock, TrendingUp, Info, Download, MapPin, UploadCloud, Database, XCircle,
 } from "lucide-react";
 import {
-  reconcile, SAMPLE_NET_BILLING, SAMPLE_NET_METERING,
-  type AuditInput, type BillingPeriod,
+  reconcile, SAMPLE_NET_BILLING, SAMPLE_NET_METERING, SAMPLE_INDIA_NET_METERING,
+  type AuditInput, type BillingPeriod, getContinuityWarning,
 } from "@/lib/reconcile";
 import { REGIONS, getRegion, getSuggestedDiscoms, getPolicy, getSource } from "@/lib/registry";
 import { WORKSPACE_KEY, parseWorkspace, type Workspace } from "@/lib/workspace";
@@ -47,32 +47,50 @@ export default function Home() {
   const [pdfReplacePending, setPdfReplacePending] = useState(false);
   const [tariffsConfirmed, setTariffsConfirmed] = useState(false);
   const [pdfNotice, setPdfNotice] = useState("");
-  const [continuityWarning, setContinuityWarning] = useState("");
   const [modeSwitchPending, setModeSwitchPending] = useState<AuditInput["mode"] | null>(null);
-  const [redactSourceText, setRedactSourceText] = useState(false);
+  const [locationChangePending, setLocationChangePending] = useState<string | null>(null);
+  const [redactSourceText, setRedactSourceText] = useState(true);
   const profile = getPolicy(regionId);
   const region = getRegion(regionId);
   const suggestions = getSuggestedDiscoms(regionId);
   const isRegionalDemo = profile.status === "reviewed-illustration";
   const result = useMemo(() => reconcile({...audit,settlementProfile:isRegionalDemo?"wb-2025-monthly-demo":"unverified-arithmetic"}), [audit,isRegionalDemo]);
+  const [continuityWarning, setContinuityWarning] = useState(() => {
+    if (typeof window === "undefined") return "";
+    try { return JSON.parse(window.localStorage.getItem(WORKSPACE_KEY) ?? "{}").continuityWarning ?? ""; } catch { return ""; }
+  });
   useEffect(() => { if (selectedMonth >= result.rows.length) setSelectedMonth(0); }, [result.rows.length, selectedMonth]);
   useEffect(() => {
     const raw = window.localStorage.getItem(WORKSPACE_KEY);
     if (raw) {
       const parsed = parseWorkspace(raw);
-      if (parsed) { setRegionId(parsed.regionId); setProvider(parsed.provider); setAudit(parsed.audit); setPdfEvidence(parsed.pdfEvidence ?? []); }
+      try { const stored = JSON.parse(raw) as { continuityWarning?: string }; if (stored.continuityWarning) setContinuityWarning(stored.continuityWarning); } catch { /* validation below handles malformed JSON */ }
+      if (parsed) {
+        setRegionId(parsed.regionId); setProvider(parsed.provider); setAudit(parsed.audit); setPdfEvidence(parsed.pdfEvidence ?? []); setPdfNotice("");
+        setContinuityWarning(parsed.continuityWarning ?? getContinuityWarning(parsed.audit, reconcile({...parsed.audit, settlementProfile: parsed.regionId === "west-bengal" ? "wb-2025-monthly-demo" : "unverified-arithmetic"})) ?? "");
+      }
     }
     hydrated.current = true; setHydrationComplete(true);
   }, []);
   useEffect(() => {
     if (!hydrationComplete) return;
-    try { window.localStorage.setItem(WORKSPACE_KEY,JSON.stringify({version:2,regionId,provider,audit,pdfEvidence: pdfEvidence.length ? pdfEvidence : undefined} satisfies Workspace)); }
+    try { window.localStorage.setItem(WORKSPACE_KEY,JSON.stringify({version:2,regionId,provider,audit,pdfEvidence: pdfEvidence.length ? pdfEvidence : undefined,continuityWarning: continuityWarning || undefined} satisfies Workspace)); }
     catch { setNotice("Your browser did not allow local save. You can still export JSON."); }
-  }, [audit,regionId,provider,pdfEvidence,hydrationComplete]);
+  }, [audit,regionId,provider,pdfEvidence,continuityWarning,hydrationComplete]);
   const pickRegion = (id: string) => {
-    setRegionId(id);
+    if (id === regionId) return;
+    if (audit.periods.length > 0 || pdfEvidence.length) { setLocationChangePending(id); setNotice("This workspace has history or source evidence. Confirm the location change to clear it before using another region."); return; }
+    applyLocationChange(id);
+  };
+  const applyLocationChange = (id: string) => {
+    setLocationChangePending(null); setRegionId(id); setPdfNotice(""); setTariffsConfirmed(false); setPdfEvidence([]);
     setProvider(getSuggestedDiscoms(id)[0] ?? "Other / not listed");
-    setNotice("Location updated. Reconfirm the metering arrangement and tariff from your bill.");
+    setAudit(id === "west-bengal" ? SAMPLE_NET_METERING : SAMPLE_INDIA_NET_METERING);
+    setNotice("Location changed. The previous workspace was cleared; confirm any new tariffs from the current bill or agreement.");
+  };
+  const changeProvider = (nextProvider: string) => {
+    if (nextProvider !== provider && (audit.periods.length > 0 || pdfEvidence.length)) setNotice("Provider changed. Existing figures remain manual and source evidence is no longer attributed to the previous provider.");
+    setTariffsConfirmed(false); setPdfEvidence(before => before.map(e => ({...e, validity:"invalidated"}))); setProvider(nextProvider);
   };
   const loadJson = async (file: File | undefined) => {
     if (!file) return;
@@ -80,6 +98,7 @@ export default function Home() {
     const parsed = parseWorkspace(await file.text());
     if (!parsed) { setNotice("Unable to import: invalid CreditTrail v2 workspace JSON."); return; }
     setAudit(parsed.audit); setRegionId(parsed.regionId); setProvider(parsed.provider); setPdfEvidence(parsed.pdfEvidence ?? []);
+    setContinuityWarning(parsed.continuityWarning ?? getContinuityWarning(parsed.audit, reconcile({...parsed.audit, settlementProfile: parsed.regionId === "west-bengal" ? "wb-2025-monthly-demo" : "unverified-arithmetic"})) ?? "");
     setNotice("Imported your locally selected workspace. Verify every figure before relying on it.");
   };
   const clearLocal = () => {
@@ -89,7 +108,7 @@ export default function Home() {
     setNotice("Cleared the old local workspace and loaded fictional sample data.");
   };
   const resetDemo = () => {
-    setAudit({...SAMPLE_NET_METERING, settlementProfile:isRegionalDemo ? "wb-2025-monthly-demo" : "unverified-arithmetic"});
+    setAudit(isRegionalDemo ? SAMPLE_NET_METERING : SAMPLE_INDIA_NET_METERING);
     setPdfEvidence([]); setSelectedMonth(0); setPdfDraft(null); setPdfValues({month:"",importedKwh:"",exportedKwh:"",openingCredit:"",closingCredit:""}); setPdfMode(""); setPdfUnit(""); setPdfReplacePending(false); setTariffsConfirmed(false); setModeSwitchPending(null); setPdfNotice(""); setContinuityWarning("");
     setNotice("Demo reset. Imported evidence and review state were cleared.");
   };
@@ -191,7 +210,6 @@ export default function Home() {
     const importedPeriod = { month: pdfValues.month, importedKwh: imported, exportedKwh: exported, reportedOpeningCredit: opening, reportedClosingCredit: closing };
     if (!audit.periods.some(period => period.month === importedPeriod.month) && audit.periods.length > 0) {
       const previous = result.rows.filter(row => row.month < importedPeriod.month).sort((a, b) => a.month.localeCompare(b.month)).at(-1);
-      if (previous && Math.abs(opening - previous.closingCredit) > 0.001) { setContinuityWarning(`Unresolved continuity discrepancy: bill-reported opening credit ${opening} differs from preceding calculated carry ${previous.closingCredit}. Both values are preserved; investigate the source bill and billing continuity.`); }
     }
     const duplicate = audit.periods.some(period => period.month === importedPeriod.month);
     if (duplicate && !pdfReplacePending) { setPdfReplacePending(true); setPdfNotice("This month already exists. Confirm again to replace that month, or correct the month to preserve existing history."); return; }
@@ -208,7 +226,10 @@ export default function Home() {
     ];
     const importedEvidence: ConfirmedPdfFieldEvidence[] = evidenceFields.map(([fieldName, candidate, correctedValue]) => ({ month: importedPeriod.month, field: fieldName, parserId: candidate?.parserId ?? pdfDraft.adapterId, sourcePage: candidate?.source.page ?? 0, sourceText: candidate?.source.text ?? "Manual entry; no source value was found", extractedValue: candidate?.value ?? null, correctedValue, correctionStatus: candidate ? (candidate.value === correctedValue ? "unchanged" : "corrected") : "manually-entered", validity:"active" }));
     setPdfEvidence(before => [...before.filter(item => item.month !== importedPeriod.month), ...importedEvidence]);
-    setAudit(before => ({ ...before, mode, periods: nextPeriods }));
+    const nextAudit = { ...audit, mode, periods: nextPeriods };
+    setAudit(nextAudit);
+    setContinuityWarning(getContinuityWarning(nextAudit, reconcile({...nextAudit, settlementProfile: isRegionalDemo ? "wb-2025-monthly-demo" : "unverified-arithmetic"})) ?? "");
+    setNotice("");
     setPdfReplacePending(false);
     setPdfNotice("Confirmed imported fields and loaded one period. Bill-reported opening and calculated carry are preserved separately.");
   };
@@ -247,15 +268,16 @@ export default function Home() {
 
       <section id="workspace" className="workspace-section">
         <div className="container">
-          <div className="section-heading"><div><span className="section-kicker">01 / INDIA-WIDE WORKSPACE</span><h2>Check your rooftop solar credits</h2><p>Choose your location, inspect the rule confidence, then try fictional figures or enter your own.</p></div><div className="version"><span className="version-dot"/> Calculations run in your browser</div></div>
+          <div className="section-heading"><div><span className="section-kicker">01 / INDIA-WIDE WORKSPACE</span><h2>Check your rooftop solar credits</h2><p>Nationwide location selection and indicative calculations only—not a verified regulatory audit for every Indian state, DISCOM or bill format.</p></div><div className="version"><span className="version-dot"/> Calculations run in your browser</div></div>
           <div className="workspace-grid">
             <div className="main-panel">
               <div className="panel-title"><div><span className="number">0</span><h3>Choose your state and DISCOM</h3></div><MapPin size={17}/></div>
               <div className="jurisdiction-grid">
                 <label className="input-block"><span>State or union territory</span><select aria-label="State or union territory" value={regionId} onChange={e=>pickRegion(e.target.value)}>{REGIONS.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
-                <label className="input-block"><span>Electricity provider (DISCOM)</span><input list="discom-suggestions" aria-label="Electricity provider" maxLength={100} placeholder="Type your provider" value={provider} onChange={e=>setProvider(e.target.value)}/><datalist id="discom-suggestions">{suggestions.map(x=><option value={x} key={x}/>)}</datalist></label>
+                <label className="input-block"><span>Electricity provider (DISCOM)</span><input list="discom-suggestions" aria-label="Electricity provider" maxLength={100} placeholder="Type your provider" value={provider} onChange={e=>changeProvider(e.target.value)}/><datalist id="discom-suggestions">{suggestions.map(x=><option value={x} key={x}/>)}</datalist></label>
               </div>
               <div className={`coverage-box ${isRegionalDemo?"coverage-demo":"coverage-unverified"}`}><ShieldAlert size={18}/><div><strong>{isRegionalDemo?"Reviewed illustration: West Bengal 2025":"National access · regulation not verified"}</strong><p>{isRegionalDemo?"A narrow, calendar-month WBERC example is implemented. No real utility bill verdict is possible.":"Your region is supported for manual, indicative arithmetic only. Annual settlement, actual charges and local rules are NOT verified."}</p>{source&&<a href={source.url} target="_blank" rel="noopener noreferrer">View the linked source <ArrowUpRight size={13}/></a>}</div></div>
+              {locationChangePending&&<div className="pdf-warning" role="alert"><strong>Confirm location change:</strong> existing history and evidence will be cleared to prevent attribution to the wrong utility. <button type="button" className="textbtn" onClick={()=>applyLocationChange(locationChangePending)}>Clear history and change location</button></div>}
               <div className="panel-separator"/>
               <div className="panel-title"><div><span className="number">1</span><h3>Choose the billing method</h3></div><button className="textbtn" type="button" onClick={resetDemo}><RotateCcw size={14}/> Reset demo</button></div>
               <div className="mode-grid">
@@ -318,7 +340,7 @@ export default function Home() {
                   <div className="credit-desc"><strong>{formatMonth(r.month)}</strong><small>Illustrative closing credit</small></div>
                   <div className="credit-value"><strong>{unit === "₹" ? "₹" : ""}{count(r.closingCredit)}{unit === "kWh" ? " kWh" : ""}</strong><small className={r.status === "difference" ? "red" : r.status === "matches" ? "green" : ""}>{r.status === "difference" ? `${r.difference !== null ? (r.difference > 0 ? "+" : "") + count(r.difference) : ""} difference` : r.status === "matches" ? "Reported matches" : "Not reported"}</small></div>
                 </div>)}</div>
-                {mismatches > 0 ? <div className="finding-alert"><div><AlertTriangle size={19}/><strong>{mismatches} figure{mismatches > 1 ? "s" : ""} need{mismatches === 1 ? "s" : ""} clarification</strong></div><p>The reported figure differs from this illustrative model. This is NOT proof of a billing error. Verify actual state/DISCOM rules and full bill details.</p></div> : <div className="success-alert"><CheckCircle2 size={19}/><p>No mismatches among reported values under this limited model. This does not verify the full bill.</p></div>}
+              {mismatches > 0 ? <div className="finding-alert"><div><AlertTriangle size={19}/><strong>{mismatches} figure{mismatches > 1 ? "s" : ""} need{mismatches === 1 ? "s" : ""} clarification</strong></div><p>The reported figure differs from this illustrative model. This is NOT proof of a billing error. Verify actual state/DISCOM rules and full bill details.</p></div> : unreported === result.rows.length ? <div className="finding-alert"><div><HelpCircle size={19}/><strong>Insufficient reported closing balances</strong></div><p>No bill-reported closing balances are available, so this workspace cannot determine whether reported figures match. Enter closing balances to compare them with the calculated carry.</p></div> : unreported > 0 ? <div className="finding-alert"><div><HelpCircle size={19}/><strong>Some closing balances are missing</strong></div><p>No difference is shown for months without a bill-reported closing balance. The available reported balances show no difference under this limited model.</p></div> : <div className="success-alert"><CheckCircle2 size={19}/><p>No mismatches among reported values under this limited model. This does not verify the full bill.</p></div>}
                 <div className="audit-readiness"><span>Data completeness</span><strong>{result.rows.filter(r=>r.reportedClosingCredit!==null).length}/{result.rows.length} reported closing balances</strong><small>{downloadGuide} • figures do not verify tariff correctness</small></div>
                 <label className="checkbox-line report-redaction"><input type="checkbox" checked={redactSourceText} onChange={e=>setRedactSourceText(e.target.checked)}/> Redact source text in every report export</label><div className="result-footer"><button type="button" className="downloadbutton" onClick={exportReport}><Download size={17}/> Export JSON evidence</button><button type="button" className="downloadbutton" onClick={exportEvidenceReport}><FileDown size={17}/> Download text report</button><button type="button" className="downloadbutton" onClick={exportPdfReport}><FileDown size={17}/> Download PDF report</button><button className="printbtn" type="button" onClick={() => window.print()}><FileDown size={16}/> Print / Save PDF</button></div>
               </>}

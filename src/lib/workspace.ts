@@ -3,7 +3,7 @@ import { isKnownRegion } from "./registry";
 import type { ConfirmedPdfFieldEvidence } from "./pdf-import";
 import { isValidWorkspaceData } from "./workspace-validation";
 export const WORKSPACE_KEY = "credittrail-india-workspace-v2";
-export interface Workspace { version: 2; regionId: string; provider: string; audit: AuditInput; pdfEvidence?: ConfirmedPdfFieldEvidence[]; }
+export interface Workspace { version: 2; regionId: string; provider: string; audit: AuditInput; pdfEvidence?: ConfirmedPdfFieldEvidence[]; continuityWarning?: string; }
 const validEvidenceFields = new Set(["month", "importedKwh", "exportedKwh", "openingCredit", "closingCredit", "creditUnit"]);
 export function parseWorkspace(raw: string): Workspace | null {
   try {

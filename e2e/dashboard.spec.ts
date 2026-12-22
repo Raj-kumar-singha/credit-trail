@@ -20,6 +20,8 @@ function syntheticPdf(text: string) {
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
+  await page.evaluate(() => localStorage.removeItem("credittrail-india-workspace-v2"));
+  await page.reload();
   await expect(page.getByRole("heading", { name: "Check your rooftop solar credits" })).toBeVisible();
   await page.waitForTimeout(750);
 });
@@ -56,9 +58,24 @@ test("keeps net metering kWh and net billing INR displays distinct", async ({ pa
 
 test("shows an explicit warning for an unverified region", async ({ page }) => {
   await page.getByLabel("State or union territory").selectOption({ label: "Gujarat" });
+  await page.getByRole("button", { name: /Clear history and change location/ }).click();
   await expect(page.locator(".coverage-box strong")).toContainText("regulation not verified");
   await expect(page.locator(".coverage-box p")).toContainText("NOT verified");
   await expect(page.getByText("UNVERIFIED RULES")).toBeVisible();
+});
+
+test("state change protects existing history and resets tariff confirmation", async ({ page }) => {
+  await page.getByRole("button", { name: /Net billing/ }).click();
+  await page.getByRole("button", { name: /Net billing/ }).click();
+  await page.locator(".settings-grid input").nth(1).fill("6");
+  await page.locator(".settings-grid input").nth(2).fill("3");
+  await page.getByTestId("confirm-tariffs").check();
+  await page.getByLabel("State or union territory").selectOption({ label: "Gujarat" });
+  await expect(page.getByText(/Confirm location change/)).toBeVisible();
+  await page.getByRole("button", { name: /Clear history and change location/ }).click();
+  await expect(page.getByLabel("State or union territory")).toHaveValue("gujarat");
+  await expect(page.getByTestId("confirm-tariffs")).toHaveCount(0);
+  await expect(page.locator("#month-3")).toHaveCount(0);
 });
 
 test("exports and imports a validated synthetic JSON workspace", async ({ page }) => {
@@ -78,10 +95,42 @@ test("exports and imports a validated synthetic JSON workspace", async ({ page }
   await expect(page.locator("#month-0")).toHaveValue("2026-01");
 });
 
+test("restores continuity warning and redaction default after workspace reload", async ({ page }) => {
+  const restoredWorkspace = {
+    version: 2,
+    regionId: "west-bengal",
+    provider: "Synthetic DISCOM",
+    continuityWarning: "Unresolved continuity discrepancy: bill-reported opening credit 999 differs from preceding calculated carry 15. Both values are preserved; investigate the source bill and billing continuity.",
+    audit: { mode: "net-metering", initialCredit: 0, timeOfDay: false, periods: [
+      { month: "2026-01", importedKwh: 10, exportedKwh: 25, reportedOpeningCredit: 0, reportedClosingCredit: 15 },
+      { month: "2026-02", importedKwh: 10, exportedKwh: 10, reportedOpeningCredit: 999, reportedClosingCredit: null },
+    ] },
+  };
+  await page.evaluate((workspace) => localStorage.setItem("credittrail-india-workspace-v2", JSON.stringify(workspace)), restoredWorkspace);
+  await page.waitForTimeout(250);
+  await page.reload();
+  await expect(page.getByTestId("continuity-warning")).toContainText("bill-reported opening credit 999");
+  await expect(page.getByText("Opening credit").first()).toBeVisible();
+  await expect(page.getByLabel("Redact source text in every report export")).toBeChecked();
+  const reportDownload = page.waitForEvent("download"); await page.getByRole("button", { name: "Export JSON evidence" }).click();
+  const report = JSON.parse(await readFile(await (await reportDownload).path()!, "utf8"));
+  expect(JSON.stringify(report)).not.toContain("ACTIVE SOURCE");
+  const workspaceDownload = page.waitForEvent("download"); await page.getByRole("button", { name: "Export JSON workspace" }).click();
+  const workspace = JSON.parse(await readFile(await (await workspaceDownload).path()!, "utf8"));
+  expect(workspace.audit.periods[1].reportedOpeningCredit).toBe(999);
+});
+
+test("shows insufficient data when every reported closing balance is missing", async ({ page }) => {
+  for (const input of await page.locator('input[id^="reported-"]').all()) await input.fill("");
+  await expect(page.getByText("Insufficient reported closing balances")).toBeVisible();
+  await expect(page.getByText("No mismatches among reported values")).toHaveCount(0);
+});
+
 test("remains usable at a 360px mobile viewport", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await expect(page.getByRole("link", { name: /Open free audit/ })).toBeVisible();
   await page.getByLabel("State or union territory").selectOption({ label: "Delhi" });
+  await page.getByRole("button", { name: /Clear history and change location/ }).click();
   await expect(page.locator(".coverage-box strong")).toContainText("regulation not verified");
   await expect(page.locator("body")).toHaveCSS("overflow-x", "visible");
 });
@@ -235,16 +284,11 @@ test("redacts active and invalidated evidence in reports without mutating worksp
   await importBill("current.pdf", "2026-06", "999", "2", newSecret);
   await expect(page.getByTestId("continuity-warning")).toBeVisible();
 
-  // Verify the test is meaningful: both source groups contain evidence before
-  // redaction. The parser intentionally bounds source excerpts and may omit
-  // unrelated customer-reference text from those excerpts.
+  // Reports redact by default; the workspace backup remains the full-data path.
   const rawReport = await exportJson("Export JSON evidence");
   expect(rawReport.pdfEvidence.length).toBeGreaterThan(0);
   expect(rawReport.invalidatedPdfEvidence.length).toBeGreaterThan(0);
-  expect(rawReport.pdfEvidence.some((entry: { sourceText: string }) => entry.sourceText !== "[redacted]")).toBe(true);
-  expect(rawReport.invalidatedPdfEvidence.some((entry: { sourceText: string }) => entry.sourceText !== "[redacted]")).toBe(true);
-
-  await page.getByLabel("Redact source text in every report export").check();
+  await expect(page.getByLabel("Redact source text in every report export")).toBeChecked();
   const redactedReport = await exportJson("Export JSON evidence");
   expect(JSON.stringify(redactedReport)).not.toContain(oldSecret);
   expect(JSON.stringify(redactedReport)).not.toContain(newSecret);
@@ -254,6 +298,10 @@ test("redacts active and invalidated evidence in reports without mutating worksp
   ]) {
     expect(entry.sourceText).toBe("[redacted]");
   }
+
+  const workspaceDownload = page.waitForEvent("download"); await page.getByRole("button", { name: "Export JSON workspace" }).click();
+  const workspace = JSON.parse(await readFile(await (await workspaceDownload).path()!, "utf8"));
+  expect(JSON.stringify(workspace.pdfEvidence)).not.toContain("[redacted]");
 
   await page.getByLabel("Redact source text in every report export").uncheck();
   const rawAgain = await exportJson("Export JSON evidence");
