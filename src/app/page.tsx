@@ -97,7 +97,7 @@ export default function Home() {
     if (file.size > 500_000) { setNotice("JSON must be smaller than 500 KB.");return; }
     const parsed = parseWorkspace(await file.text());
     if (!parsed) { setNotice("Unable to import: invalid CreditTrail v2 workspace JSON."); return; }
-    setAudit(parsed.audit); setRegionId(parsed.regionId); setProvider(parsed.provider); setPdfEvidence(parsed.pdfEvidence ?? []);
+    setAudit(parsed.audit); setRegionId(parsed.regionId); setProvider(parsed.provider); setPdfEvidence(parsed.pdfEvidence ?? []); setTariffsConfirmed(false);
     setContinuityWarning(parsed.continuityWarning ?? getContinuityWarning(parsed.audit, reconcile({...parsed.audit, settlementProfile: parsed.regionId === "west-bengal" ? "wb-2025-monthly-demo" : "unverified-arithmetic"})) ?? "");
     setNotice("Imported your locally selected workspace. Verify every figure before relying on it.");
   };
@@ -177,7 +177,7 @@ export default function Home() {
     const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="credittrail-neutral-questions.txt";a.click();URL.revokeObjectURL(url);
   };
   const exportWorkspace = () => {
-    const payload: Workspace = {version:2,regionId,provider,audit,pdfEvidence: pdfEvidence.length ? pdfEvidence : undefined};
+    const payload: Workspace = {version:2,regionId,provider,audit,pdfEvidence: pdfEvidence.length ? pdfEvidence : undefined,continuityWarning: continuityWarning || undefined};
     const blob = new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
     const url = URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="credittrail-workspace.json";a.click();URL.revokeObjectURL(url);
   };
@@ -276,7 +276,7 @@ export default function Home() {
                 <label className="input-block"><span>State or union territory</span><select aria-label="State or union territory" value={regionId} onChange={e=>pickRegion(e.target.value)}>{REGIONS.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
                 <label className="input-block"><span>Electricity provider (DISCOM)</span><input list="discom-suggestions" aria-label="Electricity provider" maxLength={100} placeholder="Type your provider" value={provider} onChange={e=>changeProvider(e.target.value)}/><datalist id="discom-suggestions">{suggestions.map(x=><option value={x} key={x}/>)}</datalist></label>
               </div>
-              <div className={`coverage-box ${isRegionalDemo?"coverage-demo":"coverage-unverified"}`}><ShieldAlert size={18}/><div><strong>{isRegionalDemo?"Reviewed illustration: West Bengal 2025":"National access · regulation not verified"}</strong><p>{isRegionalDemo?"A narrow, calendar-month WBERC example is implemented. No real utility bill verdict is possible.":"Your region is supported for manual, indicative arithmetic only. Annual settlement, actual charges and local rules are NOT verified."}</p>{source&&<a href={source.url} target="_blank" rel="noopener noreferrer">View the linked source <ArrowUpRight size={13}/></a>}</div></div>
+              <div className={`coverage-box ${isRegionalDemo?"coverage-demo":"coverage-unverified"}`}><ShieldAlert size={18}/><div><strong>{isRegionalDemo?"Reviewed illustration: West Bengal 2025":"India-wide access · local rules not verified"}</strong><p>{isRegionalDemo?"A narrow, calendar-month WBERC example is implemented. No real utility bill verdict is possible.":"Manual, indicative arithmetic only. Annual settlement, actual charges, tariffs and local rules are not verified for this location."}</p><small className="coverage-help">Use this result to prepare questions for your DISCOM, not to claim an overcharge.</small>{source&&<a href={source.url} target="_blank" rel="noopener noreferrer">View the linked source <ArrowUpRight size={13}/></a>}</div></div>
               {locationChangePending&&<div className="pdf-warning" role="alert"><strong>Confirm location change:</strong> existing history and evidence will be cleared to prevent attribution to the wrong utility. <button type="button" className="textbtn" onClick={()=>applyLocationChange(locationChangePending)}>Clear history and change location</button></div>}
               <div className="panel-separator"/>
               <div className="panel-title"><div><span className="number">1</span><h3>Choose the billing method</h3></div><button className="textbtn" type="button" onClick={resetDemo}><RotateCcw size={14}/> Reset demo</button></div>
@@ -353,8 +353,9 @@ export default function Home() {
       </section>
 
       <section id="method" className="method-section"><div className="container">
-        <div className="section-heading"><div><span className="section-kicker">03 / OUR METHOD</span><h2>Clear inputs. Traceable answers.</h2><p>Built around transparent computations and explicit limits.</p></div></div>
-        <div className="featuregrid"><article className="feature"><span className="feature-icon"><Zap size={23}/></span><h3>Mode-aware accounting</h3><p>Net metering tracks energy units; net billing tracks rupee credits. The two are never confused.</p></article><article className="feature"><span className="feature-icon"><CalendarClock size={23}/></span><h3>Year-boundary awareness</h3><p>April reset is modeled only for the narrow West Bengal demo. Other regions deliberately do not get invented annual-settlement claims.</p></article><article className="feature"><span className="feature-icon"><ShieldCheck size={23}/></span><h3>Honest uncertainty</h3><p>Unsupported time-block tariffs or incomplete figures do not receive an invented all-clear.</p></article></div>
+        <div className="section-heading"><div><span className="section-kicker">03 / WHY CREDITTRAIL</span><h2>Useful clarity without false certainty.</h2><p>Benefits for reviewing a bill while keeping every limitation visible.</p></div></div>
+        <div className="featuregrid"><article className="feature"><span className="feature-icon"><Zap size={23}/></span><h3>Track your solar credits</h3><p>Understand how unused energy credits move between billing months.</p></article><article className="feature"><span className="feature-icon"><AlertTriangle size={23}/></span><h3>Identify differences</h3><p>Find figures that may require clarification from your electricity provider.</p></article><article className="feature"><span className="feature-icon"><FileDown size={23}/></span><h3>Prepare your evidence</h3><p>Generate traceable reports and neutral clarification questions.</p></article><article className="feature"><span className="feature-icon"><LockKeyhole size={23}/></span><h3>Protect your privacy</h3><p>Process supported billing documents locally without creating an account.</p></article></div>
+        <div className="guidance-card"><strong>Before contacting your DISCOM</strong><span>Review consecutive billing months, confirm extracted figures and prepare your evidence report.</span></div>
       </div></section>
       <section id="sources" className="source-section"><div className="container source-inner"><div><span className="section-kicker">04 / REGULATORY FOUNDATION</span><h2>Show the source, not just the result.</h2><p>National rules delegate detailed solar metering to state regulators. Our JSON registry covers all 36 states/UTs as locations; only a narrow WBERC demonstration has reviewed calculation assumptions. Other states receive an explicitly unverified arithmetic preview.</p></div><a href="https://www.ceew.in/publications/how-indian-states-are-enabling-rooftop-solar-adoption-with-solar-policies-and-regulations" target="_blank" rel="noopener noreferrer" className="source-button">Why rules differ across India <ArrowUpRight size={18}/></a></div></section>
     </main>
