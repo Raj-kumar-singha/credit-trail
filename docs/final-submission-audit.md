@@ -8,10 +8,10 @@ Production URL: https://credit-trail-sqbq.vercel.app/
 
 | Task | Verification performed | Actual result | Supporting evidence or URL | Status | Remaining action |
 |---|---|---|---|---|---|
-| GitHub Actions | Attempted `gh run list` against the remote repository | GitHub API connection was blocked by this environment; no remote run status was claimed | `gh run list --repo Raj-kumar-singha/credit-trail --branch main` failed with network permission error | BLOCKED | Open GitHub Actions manually and record the latest main run URL, ID, SHA and job results |
+| GitHub Actions | User-provided remote result for CI #52; workflow configuration reviewed locally | CI #52 is reported passed; detailed remote job/artifact metadata was not independently queryable in this environment | https://github.com/Raj-kumar-singha/credit-trail/actions | PARTIALLY VERIFIED | Confirm the run page and artifacts manually if submission requires independent proof |
 | Production availability | Direct HTTPS request to production | HTTP 200; Vercel response included `x-vercel-id` | `https://credit-trail-sqbq.vercel.app/` | VERIFIED | None for availability |
 | Production feature smoke | Inspected returned production HTML for sample-bill and benefits markers | Sample bill controls and benefits text were present; deployment commit identity was not inferred | Markers found: `Download fictional sample bills`, `Track your solar credits` | PARTIALLY VERIFIED | Use Vercel dashboard or deployment API to confirm commit SHA and timestamp |
-| Main synchronization | Queried remote Git refs | `origin/main` is `a8d1c6d305e9500058d6ed7104a961965c2a1e2e`; local HEAD is `249b6abbc4c364e0591fac907b474124cb46722d` | `git ls-remote origin refs/heads/main refs/heads/fix/final-product-polish` | PARTIALLY VERIFIED | Confirm whether the latest release commit is merged and deployed |
+| Main synchronization | Fetched remote `main` and checked ancestry | `origin/main` is merge commit `ec7af694d0cc453de5154cb90ac72e7409d8b3f0`; `afc47c8` is an ancestor (`AFC_IN_MAIN=true`) | `git fetch origin main`; `git merge-base --is-ancestor afc47c8 origin/main` | VERIFIED | None for repository synchronization |
 | Local unit suite | `npm.cmd run test` | 44 passed, 0 failed | Local command output | VERIFIED | None |
 | Local typecheck | `npm.cmd run typecheck` | Passed | Local command output | VERIFIED | None |
 | Local production build | `npm.cmd run build` | Passed | Local command output | VERIFIED | None |
@@ -23,9 +23,9 @@ Production URL: https://credit-trail-sqbq.vercel.app/
 ## Repository state
 
 - Current local branch: `fix/final-product-polish`.
-- Local HEAD: `e3b698e9751c02447fe711e368b2b929b803b794`.
+- Local HEAD: `afc47c866ad23fa137876649ac1fd556b40d49b0`.
 - Remote `fix/final-product-polish`: `249b6abbc4c364e0591fac907b474124cb46722d`.
-- Remote `main`: `a8d1c6d305e9500058d6ed7104a961965c2a1e2e`.
+- Remote `main`: `ec7af694d0cc453de5154cb90ac72e7409d8b3f0` (merge commit for `fix/final-product-polish`).
 - This audit made no push, merge or deployment.
 - Unrelated local files remain: `next-env.d.ts` and `image.png`.
 
@@ -40,7 +40,7 @@ Production URL: https://credit-trail-sqbq.vercel.app/
 | Review | PARTIALLY VERIFIED | Review documents and current audit; no external human review evidence |
 | Document | VERIFIED | README, scorecard mapping, demo script, usability template and evidence documents |
 | Ship | PARTIALLY VERIFIED | Public URL responds, but Vercel commit synchronization is unverified |
-| Automate | PARTIALLY VERIFIED | CI workflow is present and locally mirrored; remote Actions result was inaccessible |
+| Automate | PARTIALLY VERIFIED | CI workflow is present; CI #52 is user-reported passed, but detailed remote job inspection was unavailable |
 
 ## Judging-category mapping
 
@@ -54,10 +54,8 @@ No numeric score is assigned because the judging decision depends on external ev
 
 ## Remaining blockers and manual actions
 
-1. Open GitHub Actions on the repository and record the latest `main` workflow URL, run ID, commit SHA, date, job results and artifacts.
-2. Open Vercel deployment details and confirm the production deployment commit SHA and timestamp. Do not infer this from page appearance.
-3. Attach authentic Codex session IDs/links and model/reasoning settings if the challenge requires them. The current runtime did not expose them.
-4. Keep the limitation explicit: 26 DISCOM records are manual-only and only the West Bengal educational settlement profile is reviewed.
-5. Human usability testing remains unperformed; automated and simulated walkthroughs must not be described as participant feedback.
-6. Upload the separately created demonstration video and verify anonymous/public access.
-7. This audit's documentation changes still require a local commit; no push, merge or deployment was performed.
+1. Open the Vercel dashboard and confirm the production deployment commit SHA and timestamp; do not infer it from page appearance.
+2. Attach authentic Codex session IDs/links and model/reasoning settings if the challenge requires them. The current runtime did not expose them.
+3. Keep the limitation explicit: 26 DISCOM records are manual-only and only the West Bengal educational settlement profile is reviewed.
+4. Human usability testing remains unperformed; automated and simulated walkthroughs must not be described as participant feedback.
+5. Upload the separately created demonstration video and verify anonymous/public access.
